@@ -41,5 +41,11 @@ class OpenApiDocumentTest {
         assertEquals("/v2/a", BasePaths.join(BasePaths.select(document.basePaths, "/v2"), "/a"))
     }
 
+    @Test
+    fun malformedJsonIsReportedAsDocumentError() {
+        val file = dir.resolve("openapi.json").apply { writeText("""{"openapi":"3.0.0","paths":{"/a":tru}}""") }
+        assertThrows(OpenApiDocumentException::class.java) { OpenApiDocument.read(file) }
+    }
+
     private fun read(text: String) = OpenApiDocument.read(dir.resolve("openapi.yaml").apply { writeText(text) })
 }

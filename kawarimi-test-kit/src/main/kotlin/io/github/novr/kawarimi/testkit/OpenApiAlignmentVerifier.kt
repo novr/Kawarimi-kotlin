@@ -26,7 +26,7 @@ public object OpenApiAlignmentVerifier {
                     severity = Severity.WARNING,
                     code = "UNSUPPORTED_PATH",
                     ruleId = null,
-                    message = "OpenAPI path uses \$ref or its own servers and was not verified: $path",
+                    message = "OpenAPI path uses \$ref, its own servers or TRACE and was not verified: $path",
                 )
             }
         return VerificationReport(warnings + rules.mapNotNull { align(it, operations, unsupported) })

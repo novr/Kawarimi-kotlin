@@ -2,6 +2,7 @@ package io.github.novr.kawarimi.openapi
 
 public object BasePaths {
     private val authority = Regex("""^([A-Za-z][A-Za-z0-9+.-]*:)?//[^/]*""")
+    private val encodable = Regex("""\{[^{}]*}|[^!-~]+""")
     private val variable = Regex("""\{([^}]+)}""")
 
     /** @throws IllegalArgumentException if [explicit] is null and [candidates] are ambiguous. */
@@ -12,10 +13,20 @@ public object BasePaths {
         return distinct.firstOrNull().orEmpty()
     }
 
+    /** Percent-encodes spaces and non-ASCII characters outside `{name}`, because rules match the encoded path. */
     public fun join(base: String, path: String): String {
         val trimmed = base.trim('/')
-        return (if (trimmed.isEmpty()) "" else "/$trimmed") + "/" + path.removePrefix("/")
+        return encode((if (trimmed.isEmpty()) "" else "/$trimmed") + "/" + path.removePrefix("/"))
     }
+
+    private fun encode(path: String): String =
+        encodable.replace(path) { match ->
+            if (match.value.startsWith("{")) {
+                match.value
+            } else {
+                match.value.toByteArray().joinToString("") { "%%%02X".format(it) }
+            }
+        }
 
     internal fun fromServers(servers: Any?): List<String> =
         (servers as? List<*>).orEmpty().mapNotNull { fromServer(it.asObject()) }.distinct().ifEmpty { listOf("") }

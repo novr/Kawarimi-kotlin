@@ -29,6 +29,9 @@ internal object DocumentReader {
                 throw OpenApiDocumentException("Invalid YAML (${path.name}): ${e.message}", e)
             } catch (e: SerializationException) {
                 throw OpenApiDocumentException("Invalid JSON (${path.name}): ${e.message}", e)
+            } catch (e: NumberFormatException) {
+                // The JSON parser accepts unquoted text, which then fails to convert to a number.
+                throw OpenApiDocumentException("Invalid JSON literal (${path.name}): ${e.message}", e)
             }
         return root.asObject() ?: throw OpenApiDocumentException("OpenAPI root must be an object (${path.name})")
     }

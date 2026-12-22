@@ -25,7 +25,7 @@ public class OpenApiDocument private constructor(
     private val root: Map<String, Any?>,
     public val basePaths: List<String>,
     public val operations: List<DocumentOperation>,
-    /** Paths that have an operation behind a path item `$ref` or its own `servers`; those operations are left out. */
+    /** Paths with operations that are left out: behind a path item `$ref`, with their own `servers`, or using TRACE. */
     public val unsupportedPaths: Set<String>,
 ) {
     /** Follows local references. Returns null if [node] is not an object or a reference cannot be resolved. */
@@ -75,6 +75,7 @@ public class OpenApiDocument private constructor(
                     val method = HttpMethod.parseOrNull(name)
                     val definition = node.asObject()
                     when {
+                        name == "trace" -> unsupported += key
                         method == null || definition == null -> Unit
                         "servers" in definition -> unsupported += key
                         else -> operations += DocumentOperation(method, key, definition)
