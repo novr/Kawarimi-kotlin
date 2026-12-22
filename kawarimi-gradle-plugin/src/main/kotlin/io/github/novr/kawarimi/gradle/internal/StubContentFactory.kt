@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /** Chooses the default response of an operation: examples first, then a value synthesized from the schema. */
 internal class StubContentFactory(
@@ -50,7 +51,10 @@ internal class StubContentFactory(
             "2XX" in responses -> 200 to responses["2XX"]
             "DEFAULT" in responses -> 200 to responses["DEFAULT"]
             codes.isNotEmpty() -> codes.first() to responses[codes.first().toString()]
-            else -> 200 to null
+            else -> {
+                warn("no response to use as the default among ${responses.keys}, using an empty 200")
+                200 to null
+            }
         }
     }
 
@@ -80,11 +84,21 @@ internal class StubContentFactory(
     private fun isSerializedJson(text: String, schema: Any?): Boolean {
         if (document.resolve(schema)?.get("type") == "string") return false
         return try {
-            Json.parseToJsonElement(text) !is JsonPrimitive
+            val element = Json.parseToJsonElement(text)
+            element !is JsonPrimitive && element.isStrict()
         } catch (_: SerializationException) {
             false
         }
     }
+
+    // The parser accepts unquoted text such as [draft].
+    private fun JsonElement.isStrict(): Boolean =
+        when (this) {
+            is JsonObject -> values.all { it.isStrict() }
+            is JsonArray -> all { it.isStrict() }
+            is JsonNull -> true
+            is JsonPrimitive -> isString || booleanOrNull != null || content.toBigDecimalOrNull() != null
+        }
 
     private fun concrete(mediaType: String): String =
         when (mediaType.trim()) {

@@ -12,7 +12,8 @@ public class KawarimiGradlePlugin : Plugin<Project> {
         val extension = target.extensions.create("kawarimi", KawarimiExtension::class.java)
         extension.packageName.convention("io.github.novr.kawarimi.generated")
         extension.objectName.convention("KawarimiSpec")
-        extension.buildTypes.convention(setOf("debug"))
+        // A convention would be discarded by buildTypes.add().
+        extension.buildTypes.set(setOf("debug"))
 
         target.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
             val task = registerGenerateTask(target, extension, "generateKawarimiSpec")

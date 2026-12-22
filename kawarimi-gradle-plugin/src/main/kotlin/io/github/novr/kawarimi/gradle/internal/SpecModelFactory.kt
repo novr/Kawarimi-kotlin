@@ -21,7 +21,7 @@ internal object SpecModelFactory {
         val basePath = BasePaths.select(document.basePaths, explicitBasePath)
         val warnings = mutableListOf<String>()
         document.unsupportedPaths.forEach {
-            warnings += "$it: skipped operations behind a path item \$ref or with their own servers"
+            warnings += "$it: skipped operations that use a path item \$ref, their own servers or TRACE"
         }
         val ids = mutableSetOf<String>()
         val names = reservedNames.toMutableSet()

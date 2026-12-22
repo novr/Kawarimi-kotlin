@@ -7,6 +7,7 @@ internal object SpecCodeGenerator {
             "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof",
             "val", "var", "when", "while",
         )
+    private const val CHUNK_SIZE = 100
     private val identifier = Regex("""[\p{L}_][\p{L}\p{Nd}_]*""")
 
     fun generate(packageName: String, objectName: String, model: SpecModel): String {
@@ -28,23 +29,42 @@ internal object SpecCodeGenerator {
                 public object ${name(objectName)} {
                     /** Every operation read from the document, including those without a generated rule. */
                     public val operations: List<OperationDefinition> =
-                        listOf(
                 """.trimIndent(),
             )
-            model.operations.forEach { operation ->
-                val keys = operation.responseKeys.joinToString(transform = ::literal)
-                appendLine("            OperationDefinition(${literal(operation.operationId)}, HttpMethod.${operation.method}, ${literal(operation.path)}, setOf($keys)),")
-            }
-            appendLine("        )")
+            val definitions =
+                model.operations.map { operation ->
+                    val keys = operation.responseKeys.joinToString(transform = ::literal)
+                    "OperationDefinition(${literal(operation.operationId)}, HttpMethod.${operation.method}, ${literal(operation.path)}, setOf($keys))"
+                }
+            appendList("operationChunk", "OperationDefinition", definitions)
             model.stubs.forEach { appendOperation(it) }
             appendLine()
             appendLine("    /** One rule per operation; concrete paths come before templates that also match them. */")
             appendLine("    public fun defaultRules(): List<OverrideRule> =")
-            appendLine("        listOf(")
-            model.stubs.forEach { appendLine("            ${name(it.functionName)}(),") }
-            appendLine("        )")
+            appendList("ruleChunk", "OverrideRule", model.stubs.map { "${name(it.functionName)}()" })
             appendLine("}")
         }
+    }
+
+    /** Ends an expression body with [items], split into functions because the JVM limits a method to 64 KB. */
+    private fun StringBuilder.appendList(chunkName: String, type: String, items: List<String>) {
+        val chunks = items.chunked(CHUNK_SIZE)
+        if (chunks.size <= 1) {
+            appendItems(items)
+            return
+        }
+        appendLine("        ${chunks.indices.joinToString(" + ") { "$chunkName$it()" }}")
+        chunks.forEachIndexed { index, chunk ->
+            appendLine()
+            appendLine("    private fun $chunkName$index(): List<$type> =")
+            appendItems(chunk)
+        }
+    }
+
+    private fun StringBuilder.appendItems(items: List<String>) {
+        appendLine("        listOf(")
+        items.forEach { appendLine("            $it,") }
+        appendLine("        )")
     }
 
     private fun StringBuilder.appendOperation(stub: OperationStub) {

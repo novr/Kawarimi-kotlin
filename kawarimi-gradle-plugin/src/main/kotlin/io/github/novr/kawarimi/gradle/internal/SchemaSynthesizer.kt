@@ -9,13 +9,21 @@ internal class SchemaSynthesizer(
     /** Marks a recursive reference, which is left out of the surrounding object or array. */
     private object Recursive
 
-    fun synthesize(schema: Any?): Any? = visit(schema, emptySet()).takeIf { it != Recursive }
+    private var remaining = 0
+
+    fun synthesize(schema: Any?): Any? {
+        remaining = MAX_NODES
+        val value = visit(schema, emptySet()).takeIf { it != Recursive }
+        if (remaining <= 0) warn("schema expands to more than $MAX_NODES values, leaving out further references")
+        return value
+    }
 
     private fun visit(node: Any?, visited: Set<String>): Any? {
         val schema = node.asMap() ?: return emptyMap<String, Any?>()
+        remaining--
         val ref = schema["\$ref"] as? String
         if (ref != null) {
-            if (ref in visited) return Recursive
+            if (ref in visited || remaining <= 0) return Recursive
             val target = document.lookup(ref)
             if (target == null) warn("cannot resolve $ref, using {}")
             return visit(target, visited + ref)
@@ -79,4 +87,9 @@ internal class SchemaSynthesizer(
                 }
             else -> null
         }
+
+    private companion object {
+        // Expansion is exponential for schemas that reference each other densely.
+        const val MAX_NODES = 5_000
+    }
 }

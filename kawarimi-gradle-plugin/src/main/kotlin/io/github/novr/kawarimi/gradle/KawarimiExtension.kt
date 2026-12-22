@@ -15,6 +15,6 @@ public abstract class KawarimiExtension {
     /** Required when the document's `servers` have different base paths. */
     public abstract val basePath: Property<String>
 
-    /** Android build types that receive the generated code. Defaults to `debug` only. */
+    /** Android build types that receive the generated code. Contains `debug` unless replaced with `set`. */
     public abstract val buildTypes: SetProperty<String>
 }

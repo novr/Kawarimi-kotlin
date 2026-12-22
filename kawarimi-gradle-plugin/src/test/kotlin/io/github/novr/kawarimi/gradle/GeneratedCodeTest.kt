@@ -164,6 +164,17 @@ class GeneratedCodeTest {
         assertTrue(dir.resolve("src/main/kotlin/Main.kt").exists())
     }
 
+    @Test
+    fun largeDocumentsCompile() {
+        val codes = listOf(200, 400, 401, 403, 404, 500).joinToString { "$it: {}" }
+        val operations = (1..1500).joinToString("\n") { "/r$it: { get: { operationId: op$it, responses: { $codes } } }" }
+        val example = "あ".repeat(70_000)
+        writeSpec("$operations\n/special: { get: { operationId: special, responses: { 200: { content: { text/plain: { example: $example } } } } } }")
+        val output = runner("run", "--args=/api/r1500 /api/special").build().output
+        assertTrue("/api/r1500|op1500|200|null|" in output.lines())
+        assertTrue("/api/special|special|200|text/plain|$example" in output.lines())
+    }
+
     private fun append(text: String) = dir.resolve("build.gradle.kts").let { it.writeText(it.readText() + "\n" + text) }
 
     private fun writeSpec(paths: String, rest: String = "") =
