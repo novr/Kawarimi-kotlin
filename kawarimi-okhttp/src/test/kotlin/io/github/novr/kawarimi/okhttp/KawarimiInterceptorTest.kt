@@ -1,0 +1,206 @@
+package io.github.novr.kawarimi.okhttp
+
+import io.github.novr.kawarimi.core.AtomicRuleStore
+import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.OverrideRule
+import io.github.novr.kawarimi.core.PathMatcher
+import io.github.novr.kawarimi.core.RequestMatcher
+import io.github.novr.kawarimi.core.StubResponse
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+class KawarimiInterceptorTest {
+    private val server = MockWebServer()
+    private val store = AtomicRuleStore()
+    private val events = mutableListOf<MatchEvent>()
+    private val client =
+        OkHttpClient.Builder().addInterceptor(KawarimiInterceptor(store, onMatched = { events += it })).build()
+
+    @BeforeEach
+    fun start() = server.start()
+
+    @AfterEach
+    fun stop() = server.close()
+
+    @Test
+    fun matchedRequestIsAnsweredWithoutServer() {
+        val stub =
+            StubResponse(
+                statusCode = 200,
+                body = """{"message":"stub"}""".toByteArray(),
+                contentType = "application/json",
+                headers = mapOf("content-type" to "application/json", "X-Extra" to "1"),
+            )
+        val snapshot = store.replace(listOf(rule(stub)))
+        client.newCall(request()).execute().use {
+            assertEquals(200, it.code)
+            assertEquals(listOf("application/json"), it.headers("Content-Type"))
+            assertEquals("1", it.header("X-Extra"))
+            assertEquals("true", it.header("X-Kawarimi-Override"))
+            assertEquals("""{"message":"stub"}""", it.body.string())
+        }
+        assertEquals(0, server.requestCount)
+        assertEquals(listOf(MatchEvent("greet", snapshot.version, HttpMethod.GET, "/api/greet", 200)), events)
+    }
+
+    @Test
+    fun unmatchedRequestReachesServerUnchangedAndReleasesConnection() {
+        store.replace(listOf(rule(StubResponse.json("{}"))))
+        server.enqueue(MockResponse(body = "real"))
+        val post = request("/api/items").newBuilder().header("X-A", "1").post("payload".toRequestBody()).build()
+        client.newCall(post).execute().use {
+            assertNull(it.header(KawarimiHeaders.OVERRIDE_NAME))
+            assertEquals("real", it.body.string())
+        }
+        val recorded = server.takeRequest()
+        assertEquals("POST", recorded.method)
+        assertEquals("payload", recorded.body?.utf8())
+        assertEquals("1", recorded.headers["X-A"])
+        assertTrue(events.isEmpty())
+        assertEquals(client.connectionPool.connectionCount(), client.connectionPool.idleConnectionCount())
+    }
+
+    @Test
+    fun unknownMethodAndWebSocketUpgradeReachServer() {
+        store.replace(listOf(rule(StubResponse.json("{}"))))
+        repeat(2) { server.enqueue(MockResponse(body = "real")) }
+        val requests =
+            listOf(
+                request().newBuilder().method("PROPFIND", null).build(),
+                request().newBuilder().header("Upgrade", "WebSocket").build(),
+            )
+        requests.forEach { request ->
+            client.newCall(request).execute().use { assertEquals("real", it.body.string()) }
+        }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun switchesOnNextRequest() {
+        repeat(2) { server.enqueue(MockResponse(body = "real")) }
+        assertEquals(200 to "real", get())
+        store.replace(listOf(rule(StubResponse.json("one"))))
+        assertEquals(200 to "one", get())
+        store.replace(listOf(rule(StubResponse.json("error", statusCode = 500))))
+        assertEquals(500 to "error", get())
+        store.clear()
+        assertEquals(200 to "real", get())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun supportsEmptyAndErrorResponses() {
+        listOf(StubResponse.empty(204), StubResponse.empty(304), StubResponse.json("e", 404), StubResponse.json("e", 503))
+            .forEach { stub ->
+                store.replace(listOf(rule(stub)))
+                assertEquals(stub.statusCode to stub.bodyBytes().decodeToString(), get())
+            }
+    }
+
+    @Test
+    fun hookFailuresAreIsolated() {
+        store.replace(listOf(rule(StubResponse.json("ok"))))
+        val errors = mutableListOf<String?>()
+        val interceptor =
+            KawarimiInterceptor(
+                store,
+                onMatched = { error("hook") },
+                onHookError = {
+                    errors += it.message
+                    error("handler")
+                },
+            )
+        OkHttpClient.Builder().addInterceptor(interceptor).build().newCall(request()).execute().use {
+            assertEquals("ok", it.body.string())
+        }
+        assertEquals(listOf<String?>("hook"), errors)
+    }
+
+    @Test
+    fun cancelInterruptsDelayForExecute() {
+        store.replace(listOf(rule(StubResponse.json("{}", delayMillis = 10_000))))
+        val call = client.newCall(request())
+        val result = CompletableFuture.supplyAsync { call.execute().close() }
+        assertCanceledQuickly(call, result)
+    }
+
+    @Test
+    fun cancelInterruptsDelayForEnqueue() {
+        store.replace(listOf(rule(StubResponse.json("{}", delayMillis = 10_000))))
+        val call = client.newCall(request())
+        val result = CompletableFuture<Unit>()
+        call.enqueue(
+            object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    result.completeExceptionally(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.close()
+                    result.complete(Unit)
+                }
+            },
+        )
+        assertCanceledQuickly(call, result)
+    }
+
+    @Test
+    fun callTimeoutInterruptsDelay() {
+        store.replace(listOf(rule(StubResponse.json("{}", delayMillis = 10_000))))
+        val limited = client.newBuilder().callTimeout(200, TimeUnit.MILLISECONDS).build()
+        val started = System.nanoTime()
+        assertThrows(IOException::class.java) { limited.newCall(request()).execute().close() }
+        assertTrue(elapsedMillis(started) < 1_200)
+    }
+
+    @Test
+    fun threadInterruptIsPreserved() {
+        store.replace(listOf(rule(StubResponse.json("{}", delayMillis = 10_000))))
+        Thread.currentThread().interrupt()
+        assertThrows(InterruptedIOException::class.java) { client.newCall(request()).execute().close() }
+        assertTrue(Thread.interrupted())
+    }
+
+    @Test
+    fun delayIsApplied() {
+        store.replace(listOf(rule(StubResponse.json("{}", delayMillis = 200))))
+        val started = System.nanoTime()
+        get()
+        assertTrue(elapsedMillis(started) >= 200)
+    }
+
+    private fun assertCanceledQuickly(call: Call, result: CompletableFuture<*>) {
+        Thread.sleep(200)
+        assertTrue(!result.isDone)
+        call.cancel()
+        val error = assertThrows(ExecutionException::class.java) { result.get(1, TimeUnit.SECONDS) }
+        assertTrue(error.cause is IOException, error.cause.toString())
+    }
+
+    private fun elapsedMillis(started: Long) = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+
+    private fun get(): Pair<Int, String> = client.newCall(request()).execute().use { it.code to it.body.string() }
+
+    private fun request(path: String = "/api/greet") = Request.Builder().url(server.url(path)).build()
+
+    private fun rule(response: StubResponse) =
+        OverrideRule("greet", RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/greet")), response)
+}
