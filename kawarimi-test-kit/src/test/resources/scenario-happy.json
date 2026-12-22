@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "id": "greet-ok",
+      "method": "GET",
+      "path": "/api/greet",
+      "pathMatchType": "EXACT",
+      "statusCode": 200,
+      "contentType": "application/json",
+      "bodyFile": "bodies/greet-ok.json"
+    }
+  ],
+  "scenarios": [{ "id": "happy", "ruleIds": ["greet-ok"] }]
+}

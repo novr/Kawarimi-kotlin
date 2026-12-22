@@ -1,0 +1,22 @@
+{
+  "openapi": "3.0.3",
+  "servers": [{ "url": "/api" }],
+  "paths": {
+    "/greet": {
+      "get": {
+        "operationId": "getGreeting",
+        "responses": {
+          "200": { "description": "Returns a greeting" }
+        }
+      }
+    },
+    "/items": {
+      "get": {
+        "operationId": "listItems",
+        "responses": {
+          "200": { "description": "List all items" }
+        }
+      }
+    }
+  }
+}
