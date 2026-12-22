@@ -52,7 +52,7 @@ KawarimiSpec.operations                                            // id, method
 
 - Response: lowest 2xx, then `2XX`, `default`, then the lowest other status. JSON is preferred over other media types.
 - Body: `examples`, then `example`, then a value synthesized from `schema`.
-- The build logs a `kawarimi:` warning for whatever cannot be expanded: external `$ref`, own `servers`, path segments such as `{name}.json`, or a non-JSON body without an example.
+- The build logs a `kawarimi:` warning for whatever cannot be expanded: external `$ref`, own `servers`, TRACE, path segments such as `{name}.json`, a non-JSON body without an example, or a schema that expands to more than 5,000 values.
 
 ## Debug / release bindings
 
@@ -85,4 +85,4 @@ Pass `basePath` when the OpenAPI `servers` have different base paths.
 - Interceptors placed after Kawarimi do not run on a match.
 - A delayed rule blocks its thread and, with `enqueue`, a `Dispatcher` slot. `callTimeout` applies, `readTimeout` does not.
 - Scenario JSON is JVM only; on a device, define rules in Kotlin.
-- OpenAPI path items with `$ref` or their own `servers` are not verified and are reported as warnings.
+- OpenAPI path items with `$ref`, their own `servers` or TRACE are not verified and are reported as warnings.
