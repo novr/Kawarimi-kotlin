@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Gradle checks
+        run: |
+          ./gradlew \
+            :kawarimi-core:test \
+            :kawarimi-okhttp:testDebugUnitTest \
+            :kawarimi-test-kit:test \
+            :kawarimi-openapi:test \
+            :kawarimi-gradle-plugin:test \
+            :kawarimi-gradle-plugin:validatePlugins \
+            verifyCorePurity \
+            verifyOkHttpNotPublished \
+            apiCheck
+
+      - name: Host fixture verification
+        run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi
+
+      - name: Release gate detects an injected violation
+        run: |
+          if output=$(./gradlew -p verification/host-app :app:verifyReleaseHasNoKawarimi -PinjectKawarimiIntoRelease=true 2>&1); then
+            echo "gate passed despite the injected dependency"
+            exit 1
+          fi
+          grep "kawarimi detected on" <<<"$output"
