@@ -197,21 +197,40 @@ class GeneratedCodeTest {
                     content:
                       application/json:
                         example: { error: not_found }
+                  4XX:
+                    content:
+                      application/json:
+                        example: { error: client_error }
+                  default:
+                    content:
+                      application/json:
+                        example: { error: fallback }
             """,
         )
         dir.resolve("src/main/kotlin/Main.kt").writeText(
             """
             import com.example.`object`.KawarimiSpec
+            import io.github.novr.kawarimi.core.AtomicRuleStore
+            import io.github.novr.kawarimi.core.HttpMethod
+            import io.github.novr.kawarimi.core.KawarimiRequest
+            import io.github.novr.kawarimi.core.upsertRule
 
             internal fun main() {
                 val defaultRule = KawarimiSpec.listItems()
                 val emptyExample = KawarimiSpec.listItems(example = "empty")
                 val notFound = KawarimiSpec.listItems(statusCode = 404)
-                val unknownStatus = KawarimiSpec.listItems(statusCode = 500)
+                val range4xx = KawarimiSpec.listItems(statusCode = 422)
+                val fallbackDefault = KawarimiSpec.listItems(statusCode = 500)
                 println("default|" + defaultRule.response.statusCode + "|" + defaultRule.response.bodyBytes().decodeToString())
                 println("empty|" + emptyExample.response.statusCode + "|" + emptyExample.response.bodyBytes().decodeToString())
                 println("404|" + notFound.response.statusCode + "|" + notFound.response.bodyBytes().decodeToString())
-                println("500|" + unknownStatus.response.statusCode + "|" + unknownStatus.response.bodyBytes().decodeToString())
+                println("422|" + range4xx.response.statusCode + "|" + range4xx.response.bodyBytes().decodeToString())
+                println("500|" + fallbackDefault.response.statusCode + "|" + fallbackDefault.response.bodyBytes().decodeToString())
+                val store = AtomicRuleStore(KawarimiSpec.defaultRules(host = "a.example.com"))
+                store.upsertRule(KawarimiSpec.listItems(statusCode = 404, host = "b.example.com"))
+                println("hostA|" + store.match(KawarimiRequest(HttpMethod.GET, "/api/items", host = "a.example.com"))?.rule?.response?.statusCode)
+                println("hostB|" + store.match(KawarimiRequest(HttpMethod.GET, "/api/items", host = "b.example.com"))?.rule?.response?.statusCode)
+                println("hostCount|" + store.currentSnapshot().rules.size)
                 val threw =
                     try {
                         KawarimiSpec.listItems(example = "missing")
@@ -227,7 +246,11 @@ class GeneratedCodeTest {
         assertTrue("""default|200|[{"id":1}]""" in lines, lines.joinToString("\n"))
         assertTrue("empty|200|[]" in lines, lines.joinToString("\n"))
         assertTrue("""404|404|{"error":"not_found"}""" in lines, lines.joinToString("\n"))
-        assertTrue("500|500|" in lines, lines.joinToString("\n"))
+        assertTrue("""422|422|{"error":"client_error"}""" in lines, lines.joinToString("\n"))
+        assertTrue("""500|500|{"error":"fallback"}""" in lines, lines.joinToString("\n"))
+        assertTrue("hostA|200" in lines, lines.joinToString("\n"))
+        assertTrue("hostB|404" in lines, lines.joinToString("\n"))
+        assertTrue("hostCount|2" in lines, lines.joinToString("\n"))
         assertTrue("threw|true" in lines, lines.joinToString("\n"))
     }
 

@@ -20,44 +20,50 @@ internal class StubContentFactory(
     private val synthesizer = SchemaSynthesizer(document, warn)
 
     fun create(operation: DocumentOperation): Pair<StubContent, List<ResponseVariant>> {
-        val (defaultStatus, defaultNode) = selectResponse(operation.responses)
-        val defaultVariants = buildVariants(operation, defaultStatus, defaultNode, reportWarnings = true)
+        val (defaultStatus, defaultKey, defaultNode) = selectResponse(operation.responses)
+        val defaultVariants = buildVariants(operation, defaultStatus, defaultKey, defaultNode)
         val defaultContent = defaultVariants.firstOrNull { it.exampleName == null }?.content ?: StubContent(defaultStatus)
         val allVariants = mutableListOf<ResponseVariant>()
-        val seenKeys = mutableSetOf<Pair<Int, String?>>()
+        val seenKeys = mutableSetOf<Pair<String, String?>>()
         fun addVariant(variant: ResponseVariant) {
-            if (seenKeys.add(variant.statusCode to variant.exampleName)) {
+            if (seenKeys.add(variant.responseKey to variant.exampleName)) {
                 allVariants += variant
             }
         }
         defaultVariants.forEach(::addVariant)
         operation.responses.entries
-            .mapNotNull { (key, node) -> statusCodeForKey(key)?.let { it to node } }
-            .filter { (status, _) -> (status to null) !in seenKeys }
-            .sortedBy { it.first }
-            .forEach { (status, node) ->
-                buildVariants(operation, status, node, reportWarnings = false).forEach(::addVariant)
+            .filter { (key, _) -> isSupportedResponseKey(key) && (key to null) !in seenKeys }
+            .sortedBy { it.key }
+            .forEach { (key, node) ->
+                val status = representativeStatus(key)
+                buildVariants(operation, status, key, node).forEach(::addVariant)
             }
         return defaultContent to allVariants
     }
 
-    private fun statusCodeForKey(key: String): Int? =
+    private fun isSupportedResponseKey(key: String): Boolean =
+        key == "DEFAULT" ||
+            (key.length == 3 && key[0] in '1'..'5' && key.endsWith("XX")) ||
+            key.toIntOrNull()?.let { it in 200..599 } == true
+
+    private fun representativeStatus(key: String): Int =
         when {
-            key == "2XX" || key == "DEFAULT" -> 200
-            else -> key.toIntOrNull()?.takeIf { it in 200..599 }
+            key == "DEFAULT" -> 200
+            key.endsWith("XX") -> key[0].digitToInt() * 100
+            else -> key.toInt()
         }
 
-    private fun selectResponse(responses: Map<String, Any?>): Pair<Int, Any?> {
+    private fun selectResponse(responses: Map<String, Any?>): Triple<Int, String, Any?> {
         val codes = responses.keys.mapNotNull { it.toIntOrNull() }.filter { it in 200..599 }.sorted()
         val success = codes.firstOrNull { it < 300 }
         return when {
-            success != null -> success to responses[success.toString()]
-            "2XX" in responses -> 200 to responses["2XX"]
-            "DEFAULT" in responses -> 200 to responses["DEFAULT"]
-            codes.isNotEmpty() -> codes.first() to responses[codes.first().toString()]
+            success != null -> Triple(success, success.toString(), responses[success.toString()])
+            "2XX" in responses -> Triple(200, "2XX", responses["2XX"])
+            "DEFAULT" in responses -> Triple(200, "DEFAULT", responses["DEFAULT"])
+            codes.isNotEmpty() -> Triple(codes.first(), codes.first().toString(), responses[codes.first().toString()])
             else -> {
                 warn("no response to use as the default among ${responses.keys}, using an empty 200")
-                200 to null
+                Triple(200, "200", null)
             }
         }
     }
@@ -65,38 +71,38 @@ internal class StubContentFactory(
     private fun buildVariants(
         operation: DocumentOperation,
         status: Int,
+        responseKey: String,
         node: Any?,
-        reportWarnings: Boolean,
     ): List<ResponseVariant> {
         val empty = StubContent(status)
         if (status in setOf(204, 205, 304) || operation.method == HttpMethod.HEAD || node == null) {
-            return listOf(ResponseVariant(status, null, empty))
+            return listOf(ResponseVariant(responseKey, null, empty))
         }
         val response = document.resolve(node)
         if (response == null) {
-            if (reportWarnings) warn("response $status cannot be resolved, using an empty body")
-            return listOf(ResponseVariant(status, null, empty))
+            warn("response $responseKey cannot be resolved, using an empty body")
+            return listOf(ResponseVariant(responseKey, null, empty))
         }
         val content = response["content"].asMap().orEmpty()
         val (declaredType, media) =
             content.entries.firstOrNull { isJson(concrete(it.key)) }
                 ?: content.entries.firstOrNull { it.key.startsWith("text/") }
                 ?: content.entries.firstOrNull()
-                ?: return listOf(ResponseVariant(status, null, empty))
+                ?: return listOf(ResponseVariant(responseKey, null, empty))
         val contentType = concrete(declaredType)
         val mediaMap = media.asMap().orEmpty()
         val json = isJson(contentType)
-        val namedExamples = extractNamedExamples(mediaMap, json, contentType, status, reportWarnings)
+        val namedExamples = extractNamedExamples(mediaMap, json, contentType, status, responseKey)
         if (namedExamples.isNotEmpty()) {
-            val defaultForStatus = ResponseVariant(status, null, namedExamples.first().content)
+            val defaultForStatus = ResponseVariant(responseKey, null, namedExamples.first().content)
             return listOf(defaultForStatus) + namedExamples
         }
         val body = bodyWithoutNamedExamples(mediaMap, json)
         if (body == null) {
-            if (reportWarnings) warn("no usable $contentType example, using an empty body")
-            return listOf(ResponseVariant(status, null, empty))
+            warn("no usable $contentType example, using an empty body")
+            return listOf(ResponseVariant(responseKey, null, empty))
         }
-        return listOf(ResponseVariant(status, null, StubContent(status, body, contentType)))
+        return listOf(ResponseVariant(responseKey, null, StubContent(status, body, contentType)))
     }
 
     private fun extractNamedExamples(
@@ -104,7 +110,7 @@ internal class StubContentFactory(
         json: Boolean,
         contentType: String,
         status: Int,
-        reportWarnings: Boolean,
+        responseKey: String,
     ): List<ResponseVariant> {
         val examples = media["examples"].asMap().orEmpty()
         if (examples.isEmpty()) return emptyList()
@@ -112,9 +118,9 @@ internal class StubContentFactory(
             examples.entries.mapNotNull { (name, node) ->
                 val resolved = document.resolve(node)?.takeIf { "value" in it } ?: return@mapNotNull null
                 val formatted = formatValue(resolved["value"], fromSchema = false, json = json, schema = media["schema"]) ?: return@mapNotNull null
-                ResponseVariant(status, name, StubContent(status, formatted, contentType))
+                ResponseVariant(responseKey, name, StubContent(status, formatted, contentType))
             }
-        if (variants.isEmpty() && reportWarnings) warn("examples have no inline value, ignoring them")
+        if (variants.isEmpty()) warn("examples have no inline value, ignoring them")
         return variants
     }
 

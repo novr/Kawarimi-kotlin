@@ -17,7 +17,7 @@ internal class OperationStub(
 )
 
 internal data class ResponseVariant(
-    val statusCode: Int,
+    val responseKey: String,
     val exampleName: String?,
     val content: StubContent,
 )

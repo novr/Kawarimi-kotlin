@@ -40,9 +40,23 @@ internal object SpecCodeGenerator {
             model.stubs.forEach { appendOperation(it) }
             appendLine()
             appendLine("    /** One rule per operation; concrete paths come before templates that also match them. */")
-            appendLine("    public fun defaultRules(): List<OverrideRule> =")
-            appendList("ruleChunk", "OverrideRule", model.stubs.map { "${name(it.functionName)}()" })
+            appendLine("    public fun defaultRules(host: String? = null): List<OverrideRule> =")
+            appendRuleList("ruleChunk", model.stubs.map { "${name(it.functionName)}(host = host)" })
             appendLine("}")
+        }
+    }
+
+    private fun StringBuilder.appendRuleList(chunkName: String, items: List<String>) {
+        val chunks = items.chunked(CHUNK_SIZE)
+        if (chunks.size <= 1) {
+            appendItems(items)
+            return
+        }
+        appendLine("        ${chunks.indices.joinToString(" + ") { "$chunkName$it(host)" }}")
+        chunks.forEachIndexed { index, chunk ->
+            appendLine()
+            appendLine("    private fun $chunkName$index(host: String?): List<OverrideRule> =")
+            appendItems(chunk)
         }
     }
 
@@ -71,12 +85,12 @@ internal object SpecCodeGenerator {
         val path = stub.definition.path
         val matcher = if (SpecModelFactory.isTemplate(path)) "Template" else "Exact"
         val response = stub.response
-        val variants = stub.variants.ifEmpty { listOf(ResponseVariant(response.statusCode, null, response)) }
+        val variants = stub.variants.ifEmpty { listOf(ResponseVariant(response.statusCode.toString(), null, response)) }
         val variantBranches =
             variants.joinToString("\n") { v ->
                 val ex = v.exampleName?.let(::literal) ?: "null"
                 val ct = v.content.contentType?.let(::literal) ?: "null"
-                "                ${v.statusCode} to $ex -> ${literal(v.content.body)} to $ct"
+                "                ${literal(v.responseKey)} to $ex -> ${literal(v.content.body)} to $ct"
             }
         appendLine()
         appendLine(
@@ -88,24 +102,30 @@ internal object SpecCodeGenerator {
             |        contentType: String? = null,
             |        example: String? = null,
             |        host: String? = null,
+            |        id: String? = null,
             |        delayMillis: Long = 0L,
             |        enabled: Boolean = true,
             |        priority: Int = 0,
             |    ): OverrideRule {
-            |        val preset: Pair<String, String?> =
-            |            when (statusCode to example) {
+            |        fun lookup(key: String): Pair<String, String?>? =
+            |            when (key to example) {
             |$variantBranches
-            |                else ->
-            |                    if (example != null) {
-            |                        throw IllegalArgumentException("Unknown example '${'$'}example' for operation " + ${literal(stub.definition.operationId)} + " (status ${'$'}statusCode)")
-            |                    } else {
-            |                        "" to null
-            |                    }
+            |                else -> null
             |            }
+            |        val preset: Pair<String, String?> =
+            |            lookup(statusCode.toString())
+            |                ?: lookup("${'$'}{statusCode / 100}XX")
+            |                ?: lookup("DEFAULT")
+            |                ?: if (example != null) {
+            |                    throw IllegalArgumentException("Unknown example '${'$'}example' for operation " + ${literal(stub.definition.operationId)} + " (status ${'$'}statusCode)")
+            |                } else {
+            |                    "" to null
+            |                }
             |        val resolvedBody = body ?: preset.first
             |        val resolvedContentType = (contentType ?: preset.second ?: "application/json").takeIf { resolvedBody.isNotEmpty() }
+            |        val resolvedId = id ?: if (host == null) ${literal(stub.definition.operationId)} else ${literal(stub.definition.operationId)} + "@" + host.lowercase()
             |        return OverrideRule(
-            |            id = ${literal(stub.definition.operationId)},
+            |            id = resolvedId,
             |            matcher = RequestMatcher(HttpMethod.${stub.definition.method}, PathMatcher.$matcher(${literal(path)}), host = host),
             |            response =
             |                StubResponse(

@@ -78,7 +78,7 @@ class RuleMatchingTest {
         response = StubResponse.json("""{"host":"api"}"""),
       )
     val anyHostRule = rule("any-host")
-    val store = AtomicRuleStore(listOf(hostRule, anyHostRule))
+    val store = AtomicRuleStore(listOf(anyHostRule, hostRule))
 
     assertEquals("api-host", store.match(KawarimiRequest(HttpMethod.GET, "/api", host = "api.example.com"))?.rule?.id)
     assertEquals("any-host", store.match(KawarimiRequest(HttpMethod.GET, "/api", host = "other.example.com"))?.rule?.id)

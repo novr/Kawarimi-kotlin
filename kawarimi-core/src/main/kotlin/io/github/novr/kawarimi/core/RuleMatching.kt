@@ -8,6 +8,7 @@ internal object RuleMatching {
                 .filter { (_, rule) -> rule.enabled }
                 .sortedWith(
                     compareByDescending<IndexedValue<OverrideRule>> { it.value.priority }
+                        .thenByDescending { it.value.matcher.host != null }
                         .thenByDescending { pathSpecificity(it.value.matcher.path) }
                         .thenBy { it.index },
                 )
