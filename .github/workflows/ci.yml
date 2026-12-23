@@ -21,6 +21,8 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Gradle checks
         run: |
           ./gradlew \
@@ -37,6 +39,9 @@ jobs:
             :kawarimi-okhttp:apiCheck \
             :kawarimi-henge:apiCheck
 
+      - name: Host fixture verification
+        run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi --configuration-cache
+
   integration:
     runs-on: ubuntu-latest
     env:
@@ -51,8 +56,7 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
-      - name: Host fixture verification
-        run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi --configuration-cache
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Published artifacts on the oldest supported versions
         run: |
