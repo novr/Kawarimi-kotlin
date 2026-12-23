@@ -1,0 +1,50 @@
+# Subset of the novr/Kawarimi demo API.
+openapi: "3.0.4"
+info: { title: GreetingService, version: "1.0.0" }
+servers:
+  - url: "http://127.0.0.1:8080/api"
+paths:
+  /greet:
+    get:
+      operationId: getGreeting
+      responses:
+        "200":
+          description: Returns a greeting
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Greeting" }
+              examples:
+                success:
+                  value: { message: Hello from API }
+  /items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: List all items
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Item" }
+  /items/{id}:
+    delete:
+      operationId: deleteItem
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+components:
+  schemas:
+    Greeting:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Item:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, example: item-1 }
+        name: { type: string, example: Example item }

@@ -1,0 +1,92 @@
+package io.github.novr.kawarimi.okhttp
+
+import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.KawarimiRequest
+import io.github.novr.kawarimi.core.RuleStore
+import io.github.novr.kawarimi.okhttp.internal.SyntheticResponseFactory
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
+import okhttp3.Interceptor
+import okhttp3.Response
+
+public class KawarimiInterceptor(
+    private val store: RuleStore,
+    private val onMatched: ((MatchEvent) -> Unit)? = null,
+    private val onHookError: ((Exception) -> Unit)? = null,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.header("Upgrade")?.equals("websocket", ignoreCase = true) == true) {
+            return chain.proceed(request)
+        }
+        val method = HttpMethod.parseOrNull(request.method) ?: return chain.proceed(request)
+
+        val kawarimiRequest =
+            KawarimiRequest(
+                method = method,
+                encodedPath = request.url.encodedPath,
+                query = request.url.queryParameterNames.associateWith { name ->
+                    request.url.queryParameterValues(name)
+                },
+                headers =
+                    buildMap {
+                        request.headers.names().forEach { name ->
+                            put(name.lowercase(), request.headers.values(name))
+                        }
+                    },
+                host = request.url.host,
+            )
+
+        val match = store.match(kawarimiRequest) ?: return chain.proceed(request)
+        val delayMillis = match.rule.response.delayMillis
+        if (delayMillis > 0) {
+            waitWithCancellation(chain, delayMillis)
+        }
+
+        val response = SyntheticResponseFactory.create(request, match.rule.response)
+        dispatchMatched(
+            MatchEvent(
+                ruleId = match.rule.id,
+                snapshotVersion = match.snapshotVersion,
+                method = method,
+                encodedPath = kawarimiRequest.encodedPath,
+                statusCode = match.rule.response.statusCode,
+            ),
+        )
+        return response
+    }
+
+    // Call.cancel() does not interrupt the thread, so cancellation is polled.
+    private fun waitWithCancellation(chain: Interceptor.Chain, delayMillis: Long) {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMillis)
+        while (true) {
+            if (chain.call().isCanceled()) throw IOException("Canceled")
+            val remaining = deadline - System.nanoTime()
+            if (remaining <= 0) return
+            try {
+                TimeUnit.NANOSECONDS.sleep(minOf(remaining, POLL_INTERVAL_NANOS))
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw InterruptedIOException("Interrupted during Kawarimi delay")
+            }
+        }
+    }
+
+    private fun dispatchMatched(event: MatchEvent) {
+        if (onMatched == null) return
+        try {
+            onMatched.invoke(event)
+        } catch (e: Exception) {
+            try {
+                onHookError?.invoke(e)
+            } catch (_: Exception) {
+                // Isolated: hook errors must not affect the response.
+            }
+        }
+    }
+
+    private companion object {
+        val POLL_INTERVAL_NANOS: Long = TimeUnit.MILLISECONDS.toNanos(50)
+    }
+}

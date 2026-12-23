@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Gradle checks
+        run: |
+          ./gradlew \
+            :kawarimi-core:test \
+            :kawarimi-okhttp:testDebugUnitTest \
+            :kawarimi-test-kit:test \
+            :kawarimi-openapi:test \
+            :kawarimi-gradle-plugin:test \
+            :kawarimi-gradle-plugin:validatePlugins \
+            verifyCorePurity \
+            verifyOkHttpNotPublished \
+            apiCheck
+
+      - name: Host fixture verification
+        run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi --configuration-cache
+
+      - name: Published artifacts on the oldest supported versions
+        run: |
+          ./gradlew publishAllPublicationsToStagingRepository
+          verification/compat-app/gradlew -p verification/compat-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi :contract:test
+
+      - name: Release gate detects an injected violation
+        run: |
+          if output=$(./gradlew -p verification/host-app :app:verifyReleaseHasNoKawarimi -PinjectKawarimiIntoRelease=true --continue 2>&1); then
+            echo "gate passed despite the injected dependency"
+            exit 1
+          fi
+          grep "kawarimi detected on releaseRuntimeClasspath" <<<"$output"
+          grep "kawarimi detected on betaRuntimeClasspath" <<<"$output"

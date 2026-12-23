@@ -1,0 +1,212 @@
+public final class io/github/novr/kawarimi/core/AtomicRuleStore : io/github/novr/kawarimi/core/MutableRuleStore {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun clear ()Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public fun currentSnapshot ()Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public fun match (Lio/github/novr/kawarimi/core/KawarimiRequest;)Lio/github/novr/kawarimi/core/MatchResult;
+	public fun replace (Ljava/util/List;Ljava/lang/String;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public fun update (Lkotlin/jvm/functions/Function1;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+}
+
+public final class io/github/novr/kawarimi/core/HttpMethod : java/lang/Enum {
+	public static final field Companion Lio/github/novr/kawarimi/core/HttpMethod$Companion;
+	public static final field DELETE Lio/github/novr/kawarimi/core/HttpMethod;
+	public static final field GET Lio/github/novr/kawarimi/core/HttpMethod;
+	public static final field HEAD Lio/github/novr/kawarimi/core/HttpMethod;
+	public static final field OPTIONS Lio/github/novr/kawarimi/core/HttpMethod;
+	public static final field PATCH Lio/github/novr/kawarimi/core/HttpMethod;
+	public static final field POST Lio/github/novr/kawarimi/core/HttpMethod;
+	public static final field PUT Lio/github/novr/kawarimi/core/HttpMethod;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/novr/kawarimi/core/HttpMethod;
+	public static fun values ()[Lio/github/novr/kawarimi/core/HttpMethod;
+}
+
+public final class io/github/novr/kawarimi/core/HttpMethod$Companion {
+	public final fun parseOrNull (Ljava/lang/String;)Lio/github/novr/kawarimi/core/HttpMethod;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiRequest {
+	public fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEncodedPath ()Ljava/lang/String;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getMethod ()Lio/github/novr/kawarimi/core/HttpMethod;
+	public final fun getQuery ()Ljava/util/Map;
+	public fun hashCode ()I
+}
+
+public final class io/github/novr/kawarimi/core/MatchResult {
+	public final fun getRule ()Lio/github/novr/kawarimi/core/OverrideRule;
+	public final fun getSnapshotVersion ()J
+}
+
+public abstract interface class io/github/novr/kawarimi/core/MutableRuleStore : io/github/novr/kawarimi/core/RuleStore {
+	public abstract fun clear ()Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public abstract fun replace (Ljava/util/List;Ljava/lang/String;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public abstract fun update (Lkotlin/jvm/functions/Function1;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+}
+
+public final class io/github/novr/kawarimi/core/MutableRuleStore$DefaultImpls {
+	public static synthetic fun replace$default (Lio/github/novr/kawarimi/core/MutableRuleStore;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+}
+
+public final class io/github/novr/kawarimi/core/OperationDefinition {
+	public fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Set;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/novr/kawarimi/core/HttpMethod;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/Set;
+	public final fun copy (Ljava/lang/String;Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Set;)Lio/github/novr/kawarimi/core/OperationDefinition;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/OperationDefinition;Ljava/lang/String;Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Set;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/OperationDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMethod ()Lio/github/novr/kawarimi/core/HttpMethod;
+	public final fun getOperationId ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getResponseKeys ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/OverrideRule {
+	public fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZI)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/novr/kawarimi/core/RequestMatcher;
+	public final fun component3 ()Lio/github/novr/kawarimi/core/StubResponse;
+	public final fun component4 ()Z
+	public final fun component5 ()I
+	public final fun copy (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZI)Lio/github/novr/kawarimi/core/OverrideRule;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/OverrideRule;Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZIILjava/lang/Object;)Lio/github/novr/kawarimi/core/OverrideRule;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnabled ()Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMatcher ()Lio/github/novr/kawarimi/core/RequestMatcher;
+	public final fun getPriority ()I
+	public final fun getResponse ()Lio/github/novr/kawarimi/core/StubResponse;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/novr/kawarimi/core/PathMatcher {
+	public abstract fun matches (Ljava/lang/String;)Z
+}
+
+public final class io/github/novr/kawarimi/core/PathMatcher$Exact : io/github/novr/kawarimi/core/PathMatcher {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/novr/kawarimi/core/PathMatcher$Exact;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/PathMatcher$Exact;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/PathMatcher$Exact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEncodedPath ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun matches (Ljava/lang/String;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/PathMatcher$Prefix : io/github/novr/kawarimi/core/PathMatcher {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/novr/kawarimi/core/PathMatcher$Prefix;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/PathMatcher$Prefix;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/PathMatcher$Prefix;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEncodedPrefix ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun matches (Ljava/lang/String;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/PathMatcher$Template : io/github/novr/kawarimi/core/PathMatcher {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/novr/kawarimi/core/PathMatcher$Template;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/PathMatcher$Template;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/PathMatcher$Template;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPattern ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun matches (Ljava/lang/String;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/RequestMatcher {
+	public fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Lio/github/novr/kawarimi/core/PathMatcher;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Lio/github/novr/kawarimi/core/PathMatcher;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getMethod ()Lio/github/novr/kawarimi/core/HttpMethod;
+	public final fun getPath ()Lio/github/novr/kawarimi/core/PathMatcher;
+	public final fun getQuery ()Ljava/util/Map;
+	public fun hashCode ()I
+}
+
+public final class io/github/novr/kawarimi/core/RuleSnapshot {
+	public final fun getRules ()Ljava/util/List;
+	public final fun getScenarioName ()Ljava/lang/String;
+	public final fun getVersion ()J
+}
+
+public abstract interface class io/github/novr/kawarimi/core/RuleStore {
+	public abstract fun currentSnapshot ()Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public abstract fun match (Lio/github/novr/kawarimi/core/KawarimiRequest;)Lio/github/novr/kawarimi/core/MatchResult;
+}
+
+public final class io/github/novr/kawarimi/core/RuleStoreExtensionsKt {
+	public static final fun removeRule (Lio/github/novr/kawarimi/core/MutableRuleStore;Ljava/lang/String;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public static final fun setRuleEnabled (Lio/github/novr/kawarimi/core/MutableRuleStore;Ljava/lang/String;Z)Lio/github/novr/kawarimi/core/RuleSnapshot;
+	public static final fun upsertRule (Lio/github/novr/kawarimi/core/MutableRuleStore;Lio/github/novr/kawarimi/core/OverrideRule;)Lio/github/novr/kawarimi/core/RuleSnapshot;
+}
+
+public final class io/github/novr/kawarimi/core/RuleValidator {
+	public static final field INSTANCE Lio/github/novr/kawarimi/core/RuleValidator;
+	public final fun validate (Ljava/util/List;)Ljava/util/List;
+}
+
+public final class io/github/novr/kawarimi/core/Severity : java/lang/Enum {
+	public static final field ERROR Lio/github/novr/kawarimi/core/Severity;
+	public static final field WARNING Lio/github/novr/kawarimi/core/Severity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/novr/kawarimi/core/Severity;
+	public static fun values ()[Lio/github/novr/kawarimi/core/Severity;
+}
+
+public final class io/github/novr/kawarimi/core/StubResponse {
+	public static final field Companion Lio/github/novr/kawarimi/core/StubResponse$Companion;
+	public fun <init> (I[BLjava/lang/String;Ljava/util/Map;J)V
+	public synthetic fun <init> (I[BLjava/lang/String;Ljava/util/Map;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun bodyBytes ()[B
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getDelayMillis ()J
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getStatusCode ()I
+	public fun hashCode ()I
+}
+
+public final class io/github/novr/kawarimi/core/StubResponse$Companion {
+	public final fun empty (IJ)Lio/github/novr/kawarimi/core/StubResponse;
+	public static synthetic fun empty$default (Lio/github/novr/kawarimi/core/StubResponse$Companion;IJILjava/lang/Object;)Lio/github/novr/kawarimi/core/StubResponse;
+	public final fun json (Ljava/lang/String;IJ)Lio/github/novr/kawarimi/core/StubResponse;
+	public static synthetic fun json$default (Lio/github/novr/kawarimi/core/StubResponse$Companion;Ljava/lang/String;IJILjava/lang/Object;)Lio/github/novr/kawarimi/core/StubResponse;
+}
+
+public final class io/github/novr/kawarimi/core/ValidationIssue {
+	public fun <init> (Lio/github/novr/kawarimi/core/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Lio/github/novr/kawarimi/core/Severity;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Lio/github/novr/kawarimi/core/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/novr/kawarimi/core/ValidationIssue;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/ValidationIssue;Lio/github/novr/kawarimi/core/Severity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/ValidationIssue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getRuleId ()Ljava/lang/String;
+	public final fun getSeverity ()Lio/github/novr/kawarimi/core/Severity;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
