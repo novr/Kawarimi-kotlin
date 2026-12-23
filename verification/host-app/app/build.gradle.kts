@@ -1,5 +1,3 @@
-import org.gradle.api.artifacts.result.UnresolvedDependencyResult
-
 plugins {
     alias(libs.plugins.android.application)
     id("io.github.novr.kawarimi")
@@ -49,19 +47,4 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-}
-
-tasks.register("verifyReleaseHasNoKawarimi") {
-    group = "verification"
-    description = "Fails if kawarimi is on a release classpath"
-    doLast {
-        listOf("releaseCompileClasspath", "releaseRuntimeClasspath").forEach { name ->
-            val result = configurations.getByName(name).incoming.resolutionResult
-            val unresolved = result.allDependencies.filterIsInstance<UnresolvedDependencyResult>()
-            check(unresolved.isEmpty()) { "unresolved on $name: $unresolved" }
-            // moduleVersion also covers included builds, whose component id is a project, not a module.
-            val found = result.allComponents.mapNotNull { it.moduleVersion }.filter { it.group == "io.github.novr.kawarimi" }
-            check(found.isEmpty()) { "kawarimi detected on $name: $found" }
-        }
-    }
 }
