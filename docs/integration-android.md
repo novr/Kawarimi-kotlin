@@ -25,7 +25,9 @@ dependencies {
 }
 ```
 
-OkHttp 5.5.1 requires the host app to use `compileSdk` 37 or later.
+A composite build also builds this repository, so the host needs Gradle 9.4.1 or later and the same AGP version. Older hosts need the published artifacts.
+
+OkHttp is not a transitive dependency: the app supplies 4.12 or later. OkHttp 5.5.1 requires `compileSdk` 37 or later.
 
 For a custom build type that uses kawarimi, add the dependency to its configuration and a fallback:
 
@@ -53,6 +55,20 @@ KawarimiSpec.operations                                            // id, method
 - Response: lowest 2xx, then `2XX`, `default`, then the lowest other status. JSON is preferred over other media types.
 - Body: `examples`, then `example`, then a value synthesized from `schema`.
 - The build logs a `kawarimi:` warning for whatever cannot be expanded: external `$ref`, own `servers`, TRACE, path segments such as `{name}.json`, a non-JSON body without an example, or a schema that expands to more than 5,000 values.
+
+## Kotlin/JVM projects
+
+With `org.jetbrains.kotlin.jvm`, the code goes to the `test` source set. The plugin adds no dependencies, so declare them for that source set:
+
+```kotlin
+kawarimi {
+    openApiFile.set(layout.projectDirectory.file("openapi.yaml"))
+    // sourceSet.set("main") for a module that only holds mocks
+}
+dependencies {
+    testImplementation("io.github.novr.kawarimi:kawarimi-core")
+}
+```
 
 ## Debug / release bindings
 
