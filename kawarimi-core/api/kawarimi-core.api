@@ -46,7 +46,6 @@ public final class io/github/novr/kawarimi/core/MatchResult {
 public abstract interface class io/github/novr/kawarimi/core/MutableRuleStore : io/github/novr/kawarimi/core/RuleStore {
 	public abstract fun clear ()Lio/github/novr/kawarimi/core/RuleSnapshot;
 	public abstract fun replace (Ljava/util/List;Ljava/lang/String;)Lio/github/novr/kawarimi/core/RuleSnapshot;
-	public static synthetic fun replace$default (Lio/github/novr/kawarimi/core/MutableRuleStore;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/RuleSnapshot;
 	public abstract fun update (Lkotlin/jvm/functions/Function1;)Lio/github/novr/kawarimi/core/RuleSnapshot;
 }
 

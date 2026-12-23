@@ -2,14 +2,10 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.binary.compatibility.validator)
+    `maven-publish`
 }
 
-group = "io.github.novr.kawarimi"
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
+description = "JVM checks of kawarimi rules and scenarios against OpenAPI"
 
 kotlin {
     explicitApi()

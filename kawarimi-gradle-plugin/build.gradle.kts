@@ -2,14 +2,10 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.binary.compatibility.validator)
     `java-gradle-plugin`
+    `maven-publish`
 }
 
-group = "io.github.novr.kawarimi"
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
+description = "Generates default mock responses from an OpenAPI document"
 
 kotlin {
     explicitApi()
@@ -19,6 +15,8 @@ gradlePlugin {
     plugins {
         create("kawarimi") {
             id = "io.github.novr.kawarimi"
+            displayName = "kawarimi"
+            description = project.description
             implementationClass = "io.github.novr.kawarimi.gradle.KawarimiGradlePlugin"
         }
     }
@@ -36,4 +34,5 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("kotlinVersion", libs.versions.kotlin.asProvider().get())
 }

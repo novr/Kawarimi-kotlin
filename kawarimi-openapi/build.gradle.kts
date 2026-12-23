@@ -1,14 +1,9 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.binary.compatibility.validator)
+    `maven-publish`
 }
 
-group = "io.github.novr.kawarimi"
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
+description = "Internal OpenAPI reader of kawarimi-kotlin; not a stable API"
 
 kotlin {
     explicitApi()

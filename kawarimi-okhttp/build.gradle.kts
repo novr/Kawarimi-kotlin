@@ -5,31 +5,51 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.library)
+    `maven-publish`
 }
 
-group = "io.github.novr.kawarimi"
+description = "OkHttp interceptor that answers requests from kawarimi rules"
 
 android {
     namespace = "io.github.novr.kawarimi.okhttp"
     compileSdk = 37
 
     defaultConfig {
-        minSdk = 24
+        minSdk = 21
+        // No Android API is used; AGP would otherwise require consumers to use our compileSdk.
+        aarMetadata.minCompileSdk = 21
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    publishing {
+        singleVariant("release") { withSourcesJar() }
+    }
+}
+
+// Maven Central requires a javadoc jar.
+val emptyJavadocJar = tasks.register<Jar>("emptyJavadocJar") {
+    archiveClassifier.set("javadoc")
+}
+
+publishing {
+    publications.create<MavenPublication>("maven") {
+        afterEvaluate { from(components["release"]) }
+        artifact(emptyJavadocJar)
     }
 }
 
 kotlin {
     explicitApi()
+    coreLibrariesVersion = libs.versions.kotlin.min.get()
 }
 
 dependencies {
     api(project(":kawarimi-core"))
-    compileOnly(libs.okhttp)
+    compileOnly(libs.okhttp.min)
 
     testImplementation(libs.okhttp)
     testImplementation(libs.okhttp.mockwebserver3)
@@ -51,6 +71,8 @@ tasks.register("verifyOkHttpNotPublished") {
             check(unresolved.isEmpty()) { "verifyOkHttpNotPublished: unresolved on $name: $unresolved" }
             val found = result.allComponents.mapNotNull { it.moduleVersion }.filter { it.group == "com.squareup.okhttp3" }
             check(found.isEmpty()) { "verifyOkHttpNotPublished: OkHttp on $name: $found" }
+            val reader = result.allComponents.mapNotNull { it.moduleVersion }.filter { it.name == "kawarimi-openapi" }
+            check(reader.isEmpty()) { "verifyOkHttpNotPublished: the build-time OpenAPI reader is on $name" }
         }
         // compileOnlyApi reaches consumers through apiElements only.
         listOf("debugApiElements", "releaseApiElements").forEach { name ->
