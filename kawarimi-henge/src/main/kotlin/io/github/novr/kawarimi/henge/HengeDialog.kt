@@ -26,13 +26,20 @@ internal class HengeDialog(
             }
         root.addView(column)
         render(column)
-        AlertDialog.Builder(activity)
-            .setTitle("Kawarimi")
-            .setView(root)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Reset") { _, _ -> controller.reset() }
-            .setOnDismissListener { }
-            .show()
+        val dialog =
+            AlertDialog.Builder(activity)
+                .setTitle("Kawarimi")
+                .setView(root)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Reset", null)
+                .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                controller.reset()
+                render(column)
+            }
+        }
+        dialog.show()
     }
 
     private fun render(column: LinearLayout) {
