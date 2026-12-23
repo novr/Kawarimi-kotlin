@@ -23,15 +23,24 @@ OkHttp is not a transitive dependency: the app supplies 4.12 or later. OkHttp 5.
 
 ### Composite build (local development)
 
+`pluginManagement` runs in an isolated script block and cannot reference top-level `val` variables in `settings.gradle.kts`. Declare the plugin `includeBuild` path directly inside `pluginManagement`, and declare the library `includeBuild` separately at the root level:
+
 ```kotlin
 // settings.gradle.kts
 pluginManagement {
+    // Specify the path directly; top-level `val` variables are not in scope here.
     includeBuild("../KawarimiKotlin") // Gradle plugin
 }
-includeBuild("../KawarimiKotlin") // libraries
+
+val kawarimiDir = file("../KawarimiKotlin")
+if (kawarimiDir.exists()) {
+    includeBuild(kawarimiDir) // libraries
+}
 ```
 
 When using a composite build, omit the `<version>` from the plugin and dependency declarations. A composite build also builds this repository, so the host needs Gradle 9.4.1 or later and the same AGP version. Older hosts need the published artifacts.
+
+> **Configuration Cache note:** On a host with Gradle Configuration Cache enabled, an initial composite build may fail in `:kawarimi-gradle-plugin:compileKotlin` (for example with `Unresolved reference 'copy'`). Compile `:kawarimi-gradle-plugin:compileKotlin` once in this repository, or run the host build once with `--no-configuration-cache`.
 
 For a custom build type that uses kawarimi, add the dependency to its configuration and a fallback:
 
@@ -88,6 +97,23 @@ dependencies {
 ## Interceptor order
 
 `withKawarimi` / `installKawarimi` only fix Kawarimi position relative to a target. Reorder the host `List<Interceptor>` when other interceptors need a global order.
+
+### Hilt / Dagger `Set<Interceptor>` multibinding
+
+Dagger / Hilt `@IntoSet` bindings inject an unordered `Set<Interceptor>`. Convert the set into a deterministically ordered `List<Interceptor>` in the host before calling `withKawarimi`:
+
+```kotlin
+val ordered = interceptors
+    .sortedBy { interceptorOrder(it) }
+    .withKawarimi(kawarimiInterceptor, InterceptorPlacement.Last)
+```
+
+### When a host interceptor cannot be referenced as a `Before` / `After` target
+
+If a host-specific interceptor (such as a stub router) lives in a separate flavor or Gradle module and cannot be referenced as `InterceptorPlacement.Before(…::class)` / `After(…::class)`:
+
+- Establish the relative order of host interceptors first when building the `List<Interceptor>`, then place Kawarimi with `InterceptorPlacement.Last` / `First` or relative to a shared interceptor class visible to the binding module (for example, a logging or auth interceptor).
+- Remember that interceptors placed after `KawarimiInterceptor` do not run on a match: place interceptors that should still observe mocked calls before Kawarimi, and interceptors that should be bypassed on a match after it.
 
 ## KawarimiServer redirect
 
