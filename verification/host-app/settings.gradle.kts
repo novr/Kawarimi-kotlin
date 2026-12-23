@@ -1,9 +1,9 @@
 pluginManagement {
     includeBuild("../..")
     repositories {
+        gradlePluginPortal()
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 

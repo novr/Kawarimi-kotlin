@@ -21,7 +21,9 @@ internal object SpecCodeGenerator {
 
                 import io.github.novr.kawarimi.core.HttpMethod
                 import io.github.novr.kawarimi.core.OperationDefinition
+                import io.github.novr.kawarimi.core.OperationMock
                 import io.github.novr.kawarimi.core.OverrideRule
+                import io.github.novr.kawarimi.core.ResponseOption
                 import io.github.novr.kawarimi.core.PathMatcher
                 import io.github.novr.kawarimi.core.RequestMatcher
                 import io.github.novr.kawarimi.core.StubResponse
@@ -42,7 +44,61 @@ internal object SpecCodeGenerator {
             appendLine("    /** One rule per operation; concrete paths come before templates that also match them. */")
             appendLine("    public fun defaultRules(host: String? = null): List<OverrideRule> =")
             appendRuleList("ruleChunk", model.stubs.map { "${name(it.functionName)}(host = host)" })
+            appendCatalog(model.catalog)
             appendLine("}")
+        }
+    }
+
+    private fun StringBuilder.appendCatalog(entries: List<CatalogEntry>) {
+        if (entries.isEmpty()) {
+            appendLine()
+            appendLine("    public val catalog: List<OperationMock> = emptyList()")
+            return
+        }
+        val blocks =
+            entries.map { entry ->
+                val definition =
+                    "OperationDefinition(${literal(entry.definition.operationId)}, HttpMethod.${entry.definition.method}, ${literal(entry.definition.path)}, setOf(${entry.definition.responseKeys.joinToString(transform = ::literal)}))"
+                val options =
+                    entry.options.joinToString(",\n            ") { option ->
+                        "ResponseOption(${literal(option.responseKey)}, ${option.statusCode}, ${option.example?.let(::literal) ?: "null"})"
+                    }
+                val branches =
+                    entry.options.joinToString("\n") { option ->
+                        val ex = option.example?.let(::literal) ?: "null"
+                        val args = "statusCode = ${option.statusCode}, example = $ex, host = host"
+                        "            ${literal(option.responseKey)} to $ex -> ${name(entry.functionName)}($args)"
+                    }
+                """
+                |        OperationMock(
+                |            definition = $definition,
+                |            options = listOf(
+                |            $options,
+                |            ),
+                |            factory = { option, host ->
+                |                when (option.responseKey to option.example) {
+                |$branches
+                |                    else -> error("Unknown catalog option for " + ${literal(entry.definition.operationId)})
+                |                }
+                |            },
+                |        )
+                """.trimMargin()
+            }
+        val chunks = blocks.chunked(CHUNK_SIZE)
+        appendLine()
+        if (chunks.size == 1) {
+            appendLine("    public val catalog: List<OperationMock> by lazy {")
+            appendItems(blocks)
+            appendLine("    }")
+        } else {
+            appendLine("    public val catalog: List<OperationMock> by lazy {")
+            appendLine("        ${chunks.indices.joinToString(" + ") { "catalogChunk$it()" }}")
+            appendLine("    }")
+            chunks.forEachIndexed { index, chunk ->
+                appendLine()
+                appendLine("    private fun catalogChunk$index(): List<OperationMock> =")
+                appendItems(chunk)
+            }
         }
     }
 

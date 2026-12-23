@@ -18,7 +18,7 @@
 ## テスト
 
 - コード変更時は Gradle チェックを実行する:
-  `./gradlew :kawarimi-core:test :kawarimi-okhttp:testDebugUnitTest :kawarimi-test-kit:test :kawarimi-openapi:test :kawarimi-gradle-plugin:test :kawarimi-gradle-plugin:validatePlugins verifyCorePurity verifyOkHttpNotPublished apiCheck`
+  `./gradlew :kawarimi-core:test :kawarimi-okhttp:testDebugUnitTest :kawarimi-henge:testDebugUnitTest :kawarimi-test-kit:test :kawarimi-openapi:test :kawarimi-gradle-plugin:test :kawarimi-gradle-plugin:validatePlugins verifyCorePurity verifyOkHttpNotPublished :kawarimi-core:apiCheck :kawarimi-okhttp:apiCheck :kawarimi-henge:apiCheck`
 - 必要に応じて `verification/host-app` および `verification/compat-app` の検証（release 非混入チェック含む）も実行する。
 - エージェントは実行可能な環境で可能な限りテストを実行し、未実行項目と理由（Android SDK 未設定など）を明示して報告する。
 
@@ -29,7 +29,8 @@
 - `kawarimi-gradle-plugin`: `openapi.yml` からビルド時に `KawarimiSpec`・デフォルト JSON スタブ・`OverrideRule` 群を展開する Gradle プラグイン。
 - `kawarimi-openapi`: OpenAPI 文書の読み取り（`kawarimi-gradle-plugin` と `kawarimi-test-kit` の内部用。公開 API として互換性を保証せず、端末には載せない）。
 - `kawarimi-core`: ルールモデル・ストア・マッチング・基本妥当性（純 Kotlin / Android 非依存）。
-- `kawarimi-okhttp`: OkHttp 向け差し替え Interceptor と組み込み口（`debug` / `androidTest` 前提）。
+- `kawarimi-okhttp`: OkHttp 向け差し替え Interceptor、本家 `KawarimiServer` への接続先切り替え、組み込み口（`debug` / `androidTest` 前提）。
+- `kawarimi-henge`: 実行中アプリ内で `RuleStore` を閲覧・切り替えする管理 UI（`debug` 前提）。
 - `kawarimi-test-kit`: シナリオ/スタブ JSON の網羅および OpenAPI とのパス・メソッド整合検証（JVM テスト/CI 向け）。
 
 ### 対象外
@@ -37,7 +38,7 @@
 - API クライアント、DTO の生成（生成物は通信クライアントに依存させない）。
 - Kotlin Multiplatform。
 - witness 型 Handler（クライアント固有の生成 API インターフェース実装）。
-- マルチプロセス同期、外部管理サーバー、管理 UI。
+- マルチプロセス同期、管理サーバーの自前実装（必要な場合は本家 `KawarimiServer` に接続する）。
 - 起動時 1 回系 API の透過的再実行や永続化ストアの組み込み。
 - gRPC / WebSocket / 暗号化・署名ペイロードの透過的書き換え。
 
@@ -46,7 +47,7 @@
 - 対応下限は `gradle/libs.versions.toml` の `*-min` と `minSdk` 21 とし、上げるときは `verification/compat-app` と `README.md` を合わせて更新する。
 - `kawarimi-core` に Android SDK および HTTP クライアント依存を持ち込まない。
 - ルール更新はスナップショット置換で行い、テストで共有グローバル状態を使わない。
-- `kawarimi-okhttp` と生成コードを `release` へ混入させない（生成先は既定で Android は `debug`、JVM は `test` のみ）。
+- `kawarimi-okhttp`、`kawarimi-henge` と生成コードを `release` へ混入させない（生成先は既定で Android は `debug`、JVM は `test` のみ）。
 - 展開できない定義は黙って捨てず、生成時に警告する。
 - `Set<Interceptor>` の順序不定を前提とし、組み込み順を明示できる境界を崩さない。
 - 合成レスポンスは `Content-Type` とステータス整合を保ち、`ResponseBody` をリークさせない。
@@ -56,5 +57,5 @@
 - 機能・修正は Issue 起点で追う。
 - コミットは Conventional Commits 準拠（`type(scope)!: description`、英語）で、論理単位に分割する。
 - `type` は `feat|fix|docs|test|refactor|perf|chore|ci` のみを使う。
-- `scope` は `core|okhttp|openapi|test-kit|plugin|verification|release|deps` を優先する。
+- `scope` は `core|okhttp|henge|openapi|test-kit|plugin|verification|release|deps` を優先する。
 - 破壊的変更はコミットで `!` または `BREAKING CHANGE:` を使う。

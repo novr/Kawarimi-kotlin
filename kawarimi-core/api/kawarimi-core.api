@@ -71,6 +71,14 @@ public final class io/github/novr/kawarimi/core/OperationDefinition {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/novr/kawarimi/core/OperationMock {
+	public fun <init> (Lio/github/novr/kawarimi/core/OperationDefinition;Ljava/util/List;Lkotlin/jvm/functions/Function2;)V
+	public final fun createRule (Lio/github/novr/kawarimi/core/ResponseOption;Ljava/lang/String;)Lio/github/novr/kawarimi/core/OverrideRule;
+	public static synthetic fun createRule$default (Lio/github/novr/kawarimi/core/OperationMock;Lio/github/novr/kawarimi/core/ResponseOption;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/OverrideRule;
+	public final fun getDefinition ()Lio/github/novr/kawarimi/core/OperationDefinition;
+	public final fun getOptions ()Ljava/util/List;
+}
+
 public final class io/github/novr/kawarimi/core/OverrideRule {
 	public fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZI)V
 	public synthetic fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -141,6 +149,13 @@ public final class io/github/novr/kawarimi/core/RequestMatcher {
 	public final fun getPath ()Lio/github/novr/kawarimi/core/PathMatcher;
 	public final fun getQuery ()Ljava/util/Map;
 	public fun hashCode ()I
+}
+
+public final class io/github/novr/kawarimi/core/ResponseOption {
+	public fun <init> (Ljava/lang/String;ILjava/lang/String;)V
+	public final fun getExample ()Ljava/lang/String;
+	public final fun getResponseKey ()Ljava/lang/String;
+	public final fun getStatusCode ()I
 }
 
 public final class io/github/novr/kawarimi/core/RuleSnapshot {

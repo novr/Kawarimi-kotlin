@@ -1,9 +1,9 @@
 pluginManagement {
     repositories {
+        gradlePluginPortal()
         maven("../../build/staging-repo")
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
@@ -25,6 +25,7 @@ dependencyResolutionManagement {
             plugin("kotlin-android-min", "org.jetbrains.kotlin.android").versionRef("kotlin-min")
             plugin("kotlin-jvm-min", "org.jetbrains.kotlin.jvm").versionRef("kotlin-min")
             library("kawarimi-okhttp", "io.github.novr.kawarimi", "kawarimi-okhttp").versionRef("kawarimi")
+            library("kawarimi-henge", "io.github.novr.kawarimi", "kawarimi-henge").versionRef("kawarimi")
             library("kawarimi-test-kit", "io.github.novr.kawarimi", "kawarimi-test-kit").versionRef("kawarimi")
             library("okhttp-mockwebserver-min", "com.squareup.okhttp3", "mockwebserver").versionRef("okhttp-min")
         }

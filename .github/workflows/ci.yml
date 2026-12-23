@@ -9,6 +9,8 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
     steps:
       - uses: actions/checkout@v7
 
@@ -24,13 +26,16 @@ jobs:
           ./gradlew \
             :kawarimi-core:test \
             :kawarimi-okhttp:testDebugUnitTest \
+            :kawarimi-henge:testDebugUnitTest \
             :kawarimi-test-kit:test \
             :kawarimi-openapi:test \
             :kawarimi-gradle-plugin:test \
             :kawarimi-gradle-plugin:validatePlugins \
             verifyCorePurity \
             verifyOkHttpNotPublished \
-            apiCheck
+            :kawarimi-core:apiCheck \
+            :kawarimi-okhttp:apiCheck \
+            :kawarimi-henge:apiCheck
 
       - name: Host fixture verification
         run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi --configuration-cache

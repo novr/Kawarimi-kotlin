@@ -39,6 +39,7 @@ dependencies {
         implementation("io.github.novr.kawarimi:kawarimi-okhttp")
     } else {
         debugImplementation("io.github.novr.kawarimi:kawarimi-okhttp")
+        debugImplementation("io.github.novr.kawarimi:kawarimi-henge")
     }
     testImplementation("io.github.novr.kawarimi:kawarimi-test-kit")
     testImplementation(libs.okhttp.mockwebserver3)

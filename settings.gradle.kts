@@ -1,8 +1,8 @@
 pluginManagement {
     repositories {
+        gradlePluginPortal()
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
@@ -21,3 +21,4 @@ include(":kawarimi-okhttp")
 include(":kawarimi-openapi")
 include(":kawarimi-test-kit")
 include(":kawarimi-gradle-plugin")
+include(":kawarimi-henge")

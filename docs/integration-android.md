@@ -89,6 +89,57 @@ dependencies {
 
 `withKawarimi` / `installKawarimi` only fix Kawarimi position relative to a target. Reorder the host `List<Interceptor>` when other interceptors need a global order.
 
+## KawarimiServer redirect
+
+Point selected API hosts at a [KawarimiServer](https://github.com/novr/Kawarimi) sidecar (managed from macOS Henge). Install **after** `KawarimiInterceptor` when both are used:
+
+```kotlin
+OkHttpClient.Builder()
+    .installKawarimi(KawarimiInterceptor(store), InterceptorPlacement.Last)
+    .installKawarimiServer(
+        KawarimiServerInterceptor(
+            serverOrigin = "http://10.0.2.2:8080", // emulator → host machine
+            hosts = setOf("api.example.com"),
+        ),
+    )
+```
+
+On a physical device, run `adb reverse tcp:8080 tcp:8080` (or your server port) and use `http://127.0.0.1:8080`. Allow cleartext HTTP in the **debug** manifest only (`android:usesCleartextTraffic` or a `networkSecurityConfig`).
+
+`serverOrigin` is scheme + host + port only (no path or query). Redirect matching uses the request **hostname** only (not the URL port); any port on a listed host is rewritten to `serverOrigin`. Requests whose host is not listed pass through unchanged. The interceptor strips a caller-supplied `Host` header and sets `Accept-Encoding: identity` when absent so upstream forwarding does not confuse OkHttp decompression.
+
+Limitations aligned with KawarimiServer:
+
+- Only OpenAPI-registered operations are mocked or forwarded; other paths on the same host typically return 404 from the sidecar.
+- `Authorization` and other headers are sent to the sidecar; cookies for the original host are not added by `CookieJar`.
+- Optional `scenarioIdProvider` adds `X-Kawarimi-Scenario-Id` / `X-Kawarimi-Id` on redirected requests; call `resetScenario` / `resetAllScenarios` from tests.
+
+### Manual smoke with KawarimiServer
+
+1. Run [KawarimiServer](https://github.com/novr/Kawarimi) on a Mac (Henge) with the same OpenAPI document as the app.
+2. Point the debug app at the sidecar (`installKawarimiServer`, emulator `10.0.2.2` or `adb reverse` on device).
+3. Call an API whose host is listed in `hosts`; confirm traffic hits the server (logs or Henge on macOS).
+4. Exercise a scenario that returns `X-Next-Kawarimi-Id` and send a follow-up request; confirm the client sends `X-Kawarimi-Id` without extra app code.
+
+## In-app admin UI (`kawarimi-henge`)
+
+```kotlin
+dependencies {
+    debugImplementation("io.github.novr.kawarimi:kawarimi-henge:<version>")
+}
+
+// From a debug menu:
+KawarimiHenge.show(
+    activity = this,
+    store = debugRuleStore,
+    catalog = KawarimiSpec.catalog,
+    resetRules = KawarimiSpec.defaultRules(),
+    host = null, // must match host passed to defaultRules() when filtering by host
+)
+```
+
+The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, and selects response examples. It does not edit JSON bodies or talk to KawarimiServer.
+
 ## Release isolation task
 
 The Gradle plugin automatically registers `verifyReleaseHasNoKawarimi` on Android projects. Run it in CI:

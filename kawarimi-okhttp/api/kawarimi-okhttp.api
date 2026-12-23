@@ -42,6 +42,26 @@ public final class io/github/novr/kawarimi/okhttp/KawarimiInterceptor : okhttp3/
 	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
 }
 
+public final class io/github/novr/kawarimi/okhttp/KawarimiScenarioHeaders {
+	public static final field INSTANCE Lio/github/novr/kawarimi/okhttp/KawarimiScenarioHeaders;
+	public static final field KAWARIMI_ID Ljava/lang/String;
+	public static final field NEXT_KAWARIMI_ID Ljava/lang/String;
+	public static final field SCENARIO_ID Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/okhttp/KawarimiServerInstallationKt {
+	public static final fun installKawarimiServer (Lokhttp3/OkHttpClient$Builder;Lio/github/novr/kawarimi/okhttp/KawarimiServerInterceptor;)Lokhttp3/OkHttpClient$Builder;
+	public static final fun withKawarimiServer (Ljava/lang/Iterable;Lio/github/novr/kawarimi/okhttp/KawarimiServerInterceptor;)Ljava/util/List;
+}
+
+public final class io/github/novr/kawarimi/okhttp/KawarimiServerInterceptor : okhttp3/Interceptor {
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
+	public final fun resetAllScenarios ()V
+	public final fun resetScenario (Ljava/lang/String;)V
+}
+
 public final class io/github/novr/kawarimi/okhttp/MatchEvent {
 	public fun <init> (Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;I)V
 	public final fun component1 ()Ljava/lang/String;

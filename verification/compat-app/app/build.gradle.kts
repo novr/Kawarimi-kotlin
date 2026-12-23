@@ -43,6 +43,7 @@ kawarimi {
 dependencies {
     implementation(libs.okhttp.min)
     debugImplementation(libs.kawarimi.okhttp)
+    debugImplementation(libs.kawarimi.henge)
     testImplementation(libs.okhttp.mockwebserver.min)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
