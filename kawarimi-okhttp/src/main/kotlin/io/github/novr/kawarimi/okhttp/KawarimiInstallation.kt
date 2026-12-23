@@ -38,6 +38,7 @@ internal object KawarimiInstallation {
         if (existing.any { it is KawarimiInterceptor }) {
             throw IllegalStateException("KawarimiInterceptor is already installed")
         }
+        assertKawarimiBeforeServer(existing, placementTargetIndex(existing, placement))
         val mutable = existing.toMutableList()
         when (placement) {
             is InterceptorPlacement.First -> mutable.add(0, interceptor)
@@ -54,6 +55,37 @@ internal object KawarimiInstallation {
             }
         }
         return mutable
+    }
+
+    fun orderServer(
+        existing: List<Interceptor>,
+        interceptor: KawarimiServerInterceptor,
+    ): List<Interceptor> {
+        if (existing.any { it is KawarimiServerInterceptor }) {
+            throw IllegalStateException("KawarimiServerInterceptor is already installed")
+        }
+        assertKawarimiBeforeServer(existing, existing.size)
+        return existing + interceptor
+    }
+
+    private fun placementTargetIndex(
+        existing: List<Interceptor>,
+        placement: InterceptorPlacement,
+    ): Int =
+        when (placement) {
+            is InterceptorPlacement.First -> 0
+            is InterceptorPlacement.Last -> existing.size
+            is InterceptorPlacement.Before -> firstIndexOf(existing, placement.target) ?: existing.size
+            is InterceptorPlacement.After ->
+                lastIndexOf(existing, placement.target)?.plus(1) ?: existing.size
+        }
+
+    private fun assertKawarimiBeforeServer(existing: List<Interceptor>, kawarimiInsertIndex: Int) {
+        val serverIndex = existing.indexOfFirst { it is KawarimiServerInterceptor }
+        if (serverIndex < 0) return
+        if (kawarimiInsertIndex > serverIndex) {
+            throw IllegalStateException("KawarimiInterceptor must run before KawarimiServerInterceptor")
+        }
     }
 
     private fun firstIndexOf(

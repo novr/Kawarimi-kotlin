@@ -42,7 +42,11 @@ internal object SpecModelFactory {
         }
         val ordered =
             stubs.sortedBy { stub -> stub.definition.path.split('/').joinToString("") { if ('{' in it) "1" else "0" } }
-        return SpecModel(operations, ordered, warnings)
+        val catalog =
+            ordered.mapNotNull { stub ->
+                CatalogFactory.entries(stub, warnings)
+            }
+        return SpecModel(operations, ordered, catalog, warnings)
     }
 
     // One rejected rule would make the rule store reject all of defaultRules().

@@ -6,6 +6,7 @@ internal class SpecModel(
     val operations: List<OperationDefinition>,
     /** Ordered so that concrete paths come before templates that also match them. */
     val stubs: List<OperationStub>,
+    val catalog: List<CatalogEntry>,
     val warnings: List<String>,
 )
 

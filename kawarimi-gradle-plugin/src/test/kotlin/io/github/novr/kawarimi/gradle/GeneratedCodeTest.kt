@@ -38,7 +38,17 @@ class GeneratedCodeTest {
                 id("io.github.novr.kawarimi")
                 application
             }
-            kotlin { explicitApi(); compilerOptions { allWarningsAsErrors.set(true) } }
+            java {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+            kotlin {
+                explicitApi()
+                compilerOptions {
+                    allWarningsAsErrors.set(true)
+                    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+                }
+            }
             dependencies { implementation(files("$core")) }
             application { mainClass.set("MainKt") }
             kawarimi {
@@ -307,6 +317,23 @@ class GeneratedCodeTest {
                 paths.trimIndent().prependIndent("  ") + "\n" + rest.trimIndent() + "\n",
         )
 
-    private fun runner(vararg arguments: String) =
-        GradleRunner.create().withProjectDir(dir.toFile()).withPluginClasspath().withArguments(*arguments, "--stacktrace")
+    private fun runner(vararg arguments: String): GradleRunner =
+        GradleRunner.create()
+            .withProjectDir(dir.toFile())
+            .withPluginClasspath()
+            .withArguments(*arguments, "--stacktrace")
+            .withEnvironment(mapOf("JAVA_HOME" to sampleJdkHome()))
+
+    private fun sampleJdkHome(): String =
+        sequenceOf(System.getenv("JAVA_HOME"), macJavaHome("-v", "17"), macJavaHome("-v", "21"))
+            .filterNotNull()
+            .firstOrNull { File(it, "bin/java").isFile }
+            ?: error("GeneratedCodeTest needs JDK 17+ (set JAVA_HOME or install a JDK reachable via /usr/libexec/java_home)")
+
+    private fun macJavaHome(vararg args: String): String? {
+        val launcher = File("/usr/libexec/java_home")
+        if (!launcher.isFile) return null
+        val process = ProcessBuilder(launcher.absolutePath, *args).redirectErrorStream(true).start()
+        return process.inputStream.bufferedReader().readText().trim().takeIf { it.isNotEmpty() && process.waitFor() == 0 }
+    }
 }
