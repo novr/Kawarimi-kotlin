@@ -16,6 +16,7 @@ public abstract class io/github/novr/kawarimi/gradle/KawarimiExtension {
 	public abstract fun getObjectName ()Lorg/gradle/api/provider/Property;
 	public abstract fun getOpenApiFile ()Lorg/gradle/api/file/RegularFileProperty;
 	public abstract fun getPackageName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getSourceSet ()Lorg/gradle/api/provider/Property;
 }
 
 public final class io/github/novr/kawarimi/gradle/KawarimiGradlePlugin : org/gradle/api/Plugin {

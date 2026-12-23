@@ -17,4 +17,7 @@ public abstract class KawarimiExtension {
 
     /** Android build types that receive the generated code. Contains `debug` unless replaced with `set`. */
     public abstract val buildTypes: SetProperty<String>
+
+    /** Kotlin/JVM source set that receives the generated code. Defaults to `test`, so that it is not shipped. */
+    public abstract val sourceSet: Property<String>
 }

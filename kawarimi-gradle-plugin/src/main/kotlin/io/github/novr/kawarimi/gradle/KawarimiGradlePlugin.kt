@@ -12,14 +12,18 @@ public class KawarimiGradlePlugin : Plugin<Project> {
         val extension = target.extensions.create("kawarimi", KawarimiExtension::class.java)
         extension.packageName.convention("io.github.novr.kawarimi.generated")
         extension.objectName.convention("KawarimiSpec")
+        extension.sourceSet.convention("test")
         // A convention would be discarded by buildTypes.add().
         extension.buildTypes.set(setOf("debug"))
 
         target.pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
             val task = registerGenerateTask(target, extension, "generateKawarimiSpec")
             task.configure { it.outputDir.convention(target.layout.buildDirectory.dir("generated/kawarimi/kotlin")) }
-            val main = target.extensions.getByType(SourceSetContainer::class.java).getByName("main")
-            (main.extensions.getByName("kotlin") as SourceDirectorySet).srcDir(task.flatMap { it.outputDir })
+            target.afterEvaluate {
+                val name = extension.sourceSet.get()
+                val sourceSet = target.extensions.getByType(SourceSetContainer::class.java).getByName(name)
+                (sourceSet.extensions.getByName("kotlin") as SourceDirectorySet).srcDir(task.flatMap { it.outputDir })
+            }
         }
         listOf("com.android.application", "com.android.library").forEach { id ->
             target.pluginManager.withPlugin(id) { AndroidSupport.configure(target, extension) }

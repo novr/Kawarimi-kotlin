@@ -14,8 +14,11 @@ internal object AndroidSupport {
             if (variant.buildType !in extension.buildTypes.get()) return@onVariants
             val name = "generate${variant.name.replaceFirstChar { it.uppercase() }}KawarimiSpec"
             val task = KawarimiGradlePlugin.registerGenerateTask(project, extension, name)
-            val kotlin = checkNotNull(variant.sources.kotlin) { "Kotlin is not enabled for variant ${variant.name}" }
-            kotlin.addGeneratedSourceDirectory(task, GenerateKawarimiSpecTask::outputDir)
+            // The kotlin-android plugin, unlike AGP's built-in Kotlin, only compiles generated directories of the Java sources.
+            val sources =
+                if (project.pluginManager.hasPlugin("org.jetbrains.kotlin.android")) variant.sources.java else variant.sources.kotlin
+            checkNotNull(sources) { "Kotlin is not enabled for variant ${variant.name}" }
+                .addGeneratedSourceDirectory(task, GenerateKawarimiSpecTask::outputDir)
         }
     }
 }

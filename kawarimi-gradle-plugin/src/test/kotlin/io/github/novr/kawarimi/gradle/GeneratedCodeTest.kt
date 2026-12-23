@@ -34,7 +34,7 @@ class GeneratedCodeTest {
         dir.resolve("build.gradle.kts").writeText(
             """
             plugins {
-                id("org.jetbrains.kotlin.jvm") version "${KotlinVersion.CURRENT}"
+                id("org.jetbrains.kotlin.jvm") version "${System.getProperty("kotlinVersion")}"
                 id("io.github.novr.kawarimi")
                 application
             }
@@ -44,6 +44,7 @@ class GeneratedCodeTest {
             kawarimi {
                 openApiFile.set(file("openapi.yaml"))
                 packageName.set("com.example.object")
+                sourceSet.set("main")
             }
             """.trimIndent(),
         )
@@ -162,6 +163,14 @@ class GeneratedCodeTest {
         append("tasks.named<io.github.novr.kawarimi.gradle.GenerateKawarimiSpecTask>(\"generateKawarimiSpec\") { outputDir.set(file(\"src/main/kotlin\")) }")
         assertTrue(runner("generateKawarimiSpec").buildAndFail().output.contains("outputDir must be inside"))
         assertTrue(dir.resolve("src/main/kotlin/Main.kt").exists())
+    }
+
+    @Test
+    fun generatesIntoTestSourcesByDefault() {
+        writeSpec("/a: { get: { responses: { 204: {} } } }")
+        append("kawarimi { sourceSet.set(null as String?) }")
+        assertFalse(runner("compileKotlin", "--dry-run").build().output.contains("generateKawarimiSpec"))
+        assertTrue(runner("compileTestKotlin", "--dry-run").build().output.contains("generateKawarimiSpec"))
     }
 
     @Test
