@@ -187,6 +187,30 @@ class KawarimiInterceptorTest {
         assertTrue(elapsedMillis(started) >= 200)
     }
 
+    @Test
+    fun hostFilterSeparatesServers() {
+        server.enqueue(MockResponse(body = "real"))
+        val otherHostRule =
+            OverrideRule(
+                id = "other",
+                matcher = RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/greet"), host = "other.example"),
+                response = StubResponse.json("other"),
+            )
+        store.replace(listOf(otherHostRule))
+        assertEquals(200 to "real", get())
+        assertEquals(1, server.requestCount)
+
+        val matchingHostRule =
+            OverrideRule(
+                id = "local",
+                matcher = RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/greet"), host = server.hostName),
+                response = StubResponse.json("matched"),
+            )
+        store.replace(listOf(matchingHostRule))
+        assertEquals(200 to "matched", get())
+        assertEquals(1, server.requestCount)
+    }
+
     private fun assertCanceledQuickly(call: Call, result: CompletableFuture<*>) {
         Thread.sleep(200)
         assertTrue(!result.isDone)

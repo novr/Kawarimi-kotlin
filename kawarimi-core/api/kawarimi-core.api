@@ -28,11 +28,12 @@ public final class io/github/novr/kawarimi/core/HttpMethod$Companion {
 }
 
 public final class io/github/novr/kawarimi/core/KawarimiRequest {
-	public fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)V
-	public synthetic fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEncodedPath ()Ljava/lang/String;
 	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getHost ()Ljava/lang/String;
 	public final fun getMethod ()Lio/github/novr/kawarimi/core/HttpMethod;
 	public final fun getQuery ()Ljava/util/Map;
 	public fun hashCode ()I
@@ -131,10 +132,11 @@ public final class io/github/novr/kawarimi/core/PathMatcher$Template : io/github
 }
 
 public final class io/github/novr/kawarimi/core/RequestMatcher {
-	public fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Lio/github/novr/kawarimi/core/PathMatcher;Ljava/util/Map;Ljava/util/Map;)V
-	public synthetic fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Lio/github/novr/kawarimi/core/PathMatcher;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Lio/github/novr/kawarimi/core/PathMatcher;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/novr/kawarimi/core/HttpMethod;Lio/github/novr/kawarimi/core/PathMatcher;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getHost ()Ljava/lang/String;
 	public final fun getMethod ()Lio/github/novr/kawarimi/core/HttpMethod;
 	public final fun getPath ()Lio/github/novr/kawarimi/core/PathMatcher;
 	public final fun getQuery ()Ljava/util/Map;

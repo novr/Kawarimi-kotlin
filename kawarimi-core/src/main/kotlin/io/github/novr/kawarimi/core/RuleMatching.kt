@@ -8,6 +8,7 @@ internal object RuleMatching {
                 .filter { (_, rule) -> rule.enabled }
                 .sortedWith(
                     compareByDescending<IndexedValue<OverrideRule>> { it.value.priority }
+                        .thenByDescending { pathSpecificity(it.value.matcher.path) }
                         .thenBy { it.index },
                 )
         for ((_, rule) in candidates) {
@@ -18,8 +19,22 @@ internal object RuleMatching {
         return null
     }
 
+    private fun pathSpecificity(path: PathMatcher): Int =
+        when (path) {
+            is PathMatcher.Exact -> 3_000_000
+            is PathMatcher.Template -> {
+                val segments = path.pattern.split('/')
+                val literalCount = segments.count { '{' !in it }
+                2_000_000 + literalCount * 1_000 - segments.size
+            }
+            is PathMatcher.Prefix -> 1_000_000 + path.encodedPrefix.length
+        }
+
     private fun matchesRule(request: KawarimiRequest, rule: OverrideRule): Boolean {
         val matcher = rule.matcher
+        if (matcher.host != null && matcher.host != request.host) {
+            return false
+        }
         if (request.method != matcher.method) {
             return false
         }

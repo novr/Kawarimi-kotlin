@@ -50,6 +50,7 @@ internal object ScenarioJsonMapper {
                     path = pathMatcher,
                     query = dto.query,
                     headers = dto.headers,
+                    host = dto.host,
                 ),
             response =
                 StubResponse(

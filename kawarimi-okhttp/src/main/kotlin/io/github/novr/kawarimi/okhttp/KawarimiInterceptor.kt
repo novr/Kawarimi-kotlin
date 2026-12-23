@@ -35,6 +35,7 @@ public class KawarimiInterceptor(
                             put(name.lowercase(), request.headers.values(name))
                         }
                     },
+                host = request.url.host,
             )
 
         val match = store.match(kawarimiRequest) ?: return chain.proceed(request)

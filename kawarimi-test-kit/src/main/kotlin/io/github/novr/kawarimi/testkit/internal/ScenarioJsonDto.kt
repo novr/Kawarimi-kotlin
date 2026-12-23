@@ -16,6 +16,7 @@ internal data class RuleDto(
     @SerialName("rowId") val rowId: String? = null,
     val method: String,
     val path: String,
+    val host: String? = null,
     val pathMatchType: String = "EXACT",
     val query: Map<String, String?> = emptyMap(),
     val headers: Map<String, String?> = emptyMap(),
