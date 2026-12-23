@@ -24,6 +24,12 @@ class GeneratedCodeTest {
     @BeforeEach
     fun setUp() {
         val core = File(OverrideRule::class.java.protectionDomain.codeSource.location.toURI()).invariantSeparatorsPath
+        dir.resolve("gradle.properties").writeText(
+            """
+            org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+            kotlin.daemon.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+            """.trimIndent(),
+        )
         dir.resolve("settings.gradle.kts").writeText(
             """
             pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }
