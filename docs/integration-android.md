@@ -1,6 +1,27 @@
 # Android integration
 
-## Composite build
+## Installation
+
+Add `mavenCentral()` to `pluginManagement.repositories` and `dependencyResolutionManagement.repositories`, then apply the plugin and declare dependencies:
+
+```kotlin
+// app/build.gradle.kts
+plugins {
+    id("io.github.novr.kawarimi") version "<version>"
+}
+kawarimi {
+    openApiFile.set(layout.projectDirectory.file("openapi.yaml"))
+    packageName.set("com.example.mock")
+}
+dependencies {
+    debugImplementation("io.github.novr.kawarimi:kawarimi-okhttp:<version>")
+    testImplementation("io.github.novr.kawarimi:kawarimi-test-kit:<version>")
+}
+```
+
+OkHttp is not a transitive dependency: the app supplies 4.12 or later. OkHttp 5.5.1 requires `compileSdk` 37 or later.
+
+### Composite build (local development)
 
 ```kotlin
 // settings.gradle.kts
@@ -10,24 +31,7 @@ pluginManagement {
 includeBuild("../KawarimiKotlin") // libraries
 ```
 
-```kotlin
-// app/build.gradle.kts
-plugins {
-    id("io.github.novr.kawarimi")
-}
-kawarimi {
-    openApiFile.set(layout.projectDirectory.file("openapi.yaml"))
-    packageName.set("com.example.mock")
-}
-dependencies {
-    debugImplementation("io.github.novr.kawarimi:kawarimi-okhttp")
-    testImplementation("io.github.novr.kawarimi:kawarimi-test-kit")
-}
-```
-
-A composite build also builds this repository, so the host needs Gradle 9.4.1 or later and the same AGP version. Older hosts need the published artifacts.
-
-OkHttp is not a transitive dependency: the app supplies 4.12 or later. OkHttp 5.5.1 requires `compileSdk` 37 or later.
+When using a composite build, omit the `<version>` from the plugin and dependency declarations. A composite build also builds this repository, so the host needs Gradle 9.4.1 or later and the same AGP version. Older hosts need the published artifacts.
 
 For a custom build type that uses kawarimi, add the dependency to its configuration and a fallback:
 
@@ -46,13 +50,18 @@ dependencies {
 The plugin adds `KawarimiSpec` to the `debug` build type only. Use it from `src/debug` and `src/testDebug`, never from `src/main`. Set `buildTypes` for other build types, and `basePath` if the document's `servers` have different base paths.
 
 ```kotlin
-val store = AtomicRuleStore(KawarimiSpec.defaultRules())           // mock every operation
-store.replace(listOf(KawarimiSpec.getGreeting(statusCode = 500)))  // mock one, the rest is real
-store.upsertRule(KawarimiSpec.getGreeting(body = """{"message":"custom"}"""))
-KawarimiSpec.operations                                            // id, method, path, response keys
+val store = AtomicRuleStore(KawarimiSpec.defaultRules())                          // mock every operation
+store.replace(listOf(KawarimiSpec.getGreeting(statusCode = 404)))                 // declared 404 body (or empty if undeclared)
+store.upsertRule(KawarimiSpec.getGreeting(example = "empty"))                     // named OpenAPI example
+store.upsertRule(KawarimiSpec.getGreeting(body = """{"message":"custom"}"""))     // explicit body override
+store.upsertRule(KawarimiSpec.getGreeting(host = "api.example.com"))              // restrict to a single host
+KawarimiSpec.operations                                                           // id, method, path, response keys
 ```
 
-- Response: lowest 2xx, then `2XX`, `default`, then the lowest other status. JSON is preferred over other media types.
+- Default response: lowest 2xx, then `2XX`, `default`, then the lowest other status. JSON is preferred over other media types.
+- Response selection: pass `statusCode` and/or `example` to pick another response declared in the document. If `statusCode` is not declared in the document and `body` is omitted, the response body is empty. Passing an unknown `example` name throws `IllegalArgumentException`.
+- Host matching: `host` defaults to `null` (matches any host). Set `host` when an `OkHttpClient` is shared across multiple APIs.
+- Matching order: higher `priority` first, then more specific path (`Exact` > `Template` > `Prefix`), then registration order.
 - Body: `examples`, then `example`, then a value synthesized from `schema`.
 - The build logs a `kawarimi:` warning for whatever cannot be expanded: external `$ref`, own `servers`, TRACE, path segments such as `{name}.json`, a non-JSON body without an example, or a schema that expands to more than 5,000 values.
 
@@ -81,9 +90,13 @@ dependencies {
 
 ## Release isolation task
 
-Copy `verifyReleaseHasNoKawarimi` from [verification/host-app/app/build.gradle.kts](../verification/host-app/app/build.gradle.kts) into the host app and run it in CI.
+The Gradle plugin automatically registers `verifyReleaseHasNoKawarimi` on Android projects. Run it in CI:
 
-It must inspect `moduleVersion`, not only `ModuleComponentIdentifier`: a composite build resolves kawarimi as a project, which the latter misses.
+```bash
+./gradlew :app:verifyReleaseHasNoKawarimi
+```
+
+It fails if any artifact in `io.github.novr.kawarimi` is present on `releaseCompileClasspath` or `releaseRuntimeClasspath` (including via composite builds).
 
 ## Contract check
 

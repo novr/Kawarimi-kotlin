@@ -2,6 +2,29 @@
 
 Generates default mock responses from an OpenAPI document at build time, with runtime overrides and contract verification for Kotlin / Android. Inspired by [novr/Kawarimi](https://github.com/novr/Kawarimi/).
 
+## Quick start
+
+```kotlin
+// app/build.gradle.kts
+plugins {
+    id("io.github.novr.kawarimi") version "<version>"
+}
+kawarimi {
+    openApiFile.set(layout.projectDirectory.file("openapi.yaml"))
+    packageName.set("com.example.mock")
+}
+dependencies {
+    debugImplementation("io.github.novr.kawarimi:kawarimi-okhttp:<version>")
+    testImplementation("io.github.novr.kawarimi:kawarimi-test-kit:<version>")
+}
+```
+
+```kotlin
+val store = AtomicRuleStore(KawarimiSpec.defaultRules())
+store.upsertRule(KawarimiSpec.getGreeting(statusCode = 404))
+store.upsertRule(KawarimiSpec.getGreeting(example = "empty", host = "api.example.com"))
+```
+
 ## Modules
 
 - `kawarimi-gradle-plugin` — generates `KawarimiSpec` (operations, default rules, per-operation builders) from OpenAPI
