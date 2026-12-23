@@ -16,6 +16,7 @@ android {
         release {
             isMinifyEnabled = false
         }
+        create("beta") { matchingFallbacks += "release" }
     }
 
     compileOptions {

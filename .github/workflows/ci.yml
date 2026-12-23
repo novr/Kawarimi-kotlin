@@ -33,17 +33,18 @@ jobs:
             apiCheck
 
       - name: Host fixture verification
-        run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi
+        run: ./gradlew -p verification/host-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi --configuration-cache
 
       - name: Published artifacts on the oldest supported versions
         run: |
           ./gradlew publishAllPublicationsToStagingRepository
-          verification/compat-app/gradlew -p verification/compat-app :app:testDebugUnitTest :app:assembleRelease :contract:test
+          verification/compat-app/gradlew -p verification/compat-app :app:testDebugUnitTest :app:assembleRelease :app:verifyReleaseHasNoKawarimi :contract:test
 
       - name: Release gate detects an injected violation
         run: |
-          if output=$(./gradlew -p verification/host-app :app:verifyReleaseHasNoKawarimi -PinjectKawarimiIntoRelease=true 2>&1); then
+          if output=$(./gradlew -p verification/host-app :app:verifyReleaseHasNoKawarimi -PinjectKawarimiIntoRelease=true --continue 2>&1); then
             echo "gate passed despite the injected dependency"
             exit 1
           fi
-          grep "kawarimi detected on" <<<"$output"
+          grep "kawarimi detected on releaseRuntimeClasspath" <<<"$output"
+          grep "kawarimi detected on betaRuntimeClasspath" <<<"$output"

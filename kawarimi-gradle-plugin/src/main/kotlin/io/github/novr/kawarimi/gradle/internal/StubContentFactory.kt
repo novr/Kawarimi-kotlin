@@ -43,7 +43,7 @@ internal class StubContentFactory(
 
     private fun isSupportedResponseKey(key: String): Boolean =
         key == "DEFAULT" ||
-            (key.length == 3 && key[0] in '1'..'5' && key.endsWith("XX")) ||
+            (key.length == 3 && key[0] in '2'..'5' && key.endsWith("XX")) ||
             key.toIntOrNull()?.let { it in 200..599 } == true
 
     private fun representativeStatus(key: String): Int =
@@ -120,7 +120,8 @@ internal class StubContentFactory(
                 val formatted = formatValue(resolved["value"], fromSchema = false, json = json, schema = media["schema"]) ?: return@mapNotNull null
                 ResponseVariant(responseKey, name, StubContent(status, formatted, contentType))
             }
-        if (variants.isEmpty()) warn("examples have no inline value, ignoring them")
+        val ignored = examples.keys - variants.map { it.exampleName }.toSet()
+        if (ignored.isNotEmpty()) warn("response $responseKey: examples $ignored have no usable inline value, ignoring them")
         return variants
     }
 

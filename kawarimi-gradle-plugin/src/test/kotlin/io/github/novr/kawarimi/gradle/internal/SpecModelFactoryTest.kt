@@ -58,6 +58,14 @@ class SpecModelFactoryTest {
         assertEquals("\"[draft]\"", model.stubs.single().response.body)
     }
 
+    @Test
+    fun unusableExamplesAreReportedByName() {
+        val examples = "{ good: { value: 1 }, remote: { externalValue: 'http://x/y.json' } }"
+        val model =
+            create("  /a: { get: { responses: { 204: {}, 404: { content: { application/json: { examples: $examples } } } } } }")
+        assertTrue(model.warnings.any { "404" in it && "remote" in it }, model.warnings.toString())
+    }
+
     private fun create(paths: String, rest: String = ""): SpecModel {
         val file = dir.resolve("openapi.yaml")
         file.writeText("openapi: 3.0.0\npaths:\n$paths\n$rest\n")

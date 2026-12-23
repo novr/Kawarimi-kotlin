@@ -255,6 +255,40 @@ class GeneratedCodeTest {
     }
 
     @Test
+    fun fallbackResponsesStayConsistentWithTheStatus() {
+        writeSpec(
+            """
+            /items:
+              post:
+                operationId: special
+                responses:
+                  201: { content: { application/json: { example: { id: 1 } } } }
+                  404: { content: { application/json: { example: { error: not_found } } } }
+                  default: { content: { application/json: { examples: { down: { value: { error: down } } } } } }
+            """,
+        )
+        dir.resolve("src/main/kotlin/Main.kt").writeText(
+            """
+            import com.example.`object`.KawarimiSpec
+            import io.github.novr.kawarimi.core.AtomicRuleStore
+
+            internal fun main() {
+                fun show(label: String, block: () -> io.github.novr.kawarimi.core.OverrideRule) =
+                    println(label + "|" + runCatching { AtomicRuleStore(listOf(block())); block().response.bodyBytes().decodeToString() }.getOrElse { it.javaClass.simpleName })
+                show("201") { KawarimiSpec.special() }
+                show("204") { KawarimiSpec.special(statusCode = 204) }
+                show("503-down") { KawarimiSpec.special(statusCode = 503, example = "down") }
+                show("404-down") { KawarimiSpec.special(statusCode = 404, example = "down") }
+            }
+            """.trimIndent(),
+        )
+        val lines = runner("run").build().output.lines()
+        val expected =
+            listOf("""201|{"id":1}""", "204|", """503-down|{"error":"down"}""", "404-down|IllegalArgumentException")
+        assertEquals(expected, lines.filter { it.startsWith("201|") || it.startsWith("204|") || "-down|" in it })
+    }
+
+    @Test
     fun largeDocumentsCompile() {
         val codes = listOf(200, 400, 401, 403, 404, 500).joinToString { "$it: {}" }
         val operations = (1..1500).joinToString("\n") { "/r$it: { get: { operationId: op$it, responses: { $codes } } }" }

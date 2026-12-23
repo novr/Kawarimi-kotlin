@@ -27,6 +27,12 @@ internal object AndroidSupport {
                     task.description = "Fails if kawarimi is on any non-kawarimi variant classpath"
                 }
             }
+        val checkedVariants = project.objects.listProperty(String::class.java)
+        verifyAll.configure { task ->
+            task.doLast {
+                check(checkedVariants.get().isNotEmpty()) { "No variant to verify: kawarimi.buildTypes covers every enabled build type" }
+            }
+        }
         val components = project.extensions.getByType(AndroidComponentsExtension::class.java)
         components.onVariants(components.selector().all()) { variant ->
             val capName = variant.name.replaceFirstChar { it.uppercase() }
@@ -50,6 +56,7 @@ internal object AndroidSupport {
                             },
                         )
                     }
+                checkedVariants.add(variant.name)
                 verifyAll.configure { it.dependsOn(verifyTask) }
             }
         }

@@ -26,6 +26,7 @@ public object RuleValidator {
                     )
             }
             validatePath(rule, issues)
+            validateHost(rule, issues)
             validateResponse(rule, issues)
         }
         return issues
@@ -51,6 +52,22 @@ public object RuleValidator {
             templateError(pathString)?.let { message ->
                 issues += ValidationIssue(Severity.ERROR, "INVALID_TEMPLATE", rule.id, message)
             }
+        }
+    }
+
+    // Clients report IPv6 hosts without brackets and internationalized names as punycode.
+    private val hostPattern = Regex("""[A-Za-z0-9._-]+|[0-9A-Fa-f.]*(:[0-9A-Fa-f.]*){2,}""")
+
+    private fun validateHost(rule: OverrideRule, issues: MutableList<ValidationIssue>) {
+        val host = rule.matcher.host ?: return
+        if (!hostPattern.matches(host)) {
+            issues +=
+                ValidationIssue(
+                    severity = Severity.ERROR,
+                    code = "INVALID_HOST",
+                    ruleId = rule.id,
+                    message = "Host must be a bare ASCII name or address without scheme, port or path: '$host'",
+                )
         }
     }
 

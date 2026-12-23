@@ -92,6 +92,7 @@ internal object SpecCodeGenerator {
                 val ct = v.content.contentType?.let(::literal) ?: "null"
                 "                ${literal(v.responseKey)} to $ex -> ${literal(v.content.body)} to $ct"
             }
+        val declaredKeys = variants.map { it.responseKey }.distinct().joinToString(transform = ::literal)
         appendLine()
         appendLine(
             """
@@ -107,21 +108,19 @@ internal object SpecCodeGenerator {
             |        enabled: Boolean = true,
             |        priority: Int = 0,
             |    ): OverrideRule {
-            |        fun lookup(key: String): Pair<String, String?>? =
-            |            when (key to example) {
-            |$variantBranches
-            |                else -> null
-            |            }
+            |        val responseKey =
+            |            listOf(statusCode.toString(), "${'$'}{statusCode / 100}XX", "DEFAULT").firstOrNull { it in setOf($declaredKeys) }
             |        val preset: Pair<String, String?> =
-            |            lookup(statusCode.toString())
-            |                ?: lookup("${'$'}{statusCode / 100}XX")
-            |                ?: lookup("DEFAULT")
-            |                ?: if (example != null) {
-            |                    throw IllegalArgumentException("Unknown example '${'$'}example' for operation " + ${literal(stub.definition.operationId)} + " (status ${'$'}statusCode)")
-            |                } else {
-            |                    "" to null
-            |                }
-            |        val resolvedBody = body ?: preset.first
+            |            when (responseKey to example) {
+            |$variantBranches
+            |                else ->
+            |                    if (example != null) {
+            |                        throw IllegalArgumentException("Unknown example '${'$'}example' for operation " + ${literal(stub.definition.operationId)} + " (status ${'$'}statusCode)")
+            |                    } else {
+            |                        "" to null
+            |                    }
+            |            }
+            |        val resolvedBody = body ?: if (statusCode in setOf(204, 205, 304)) "" else preset.first
             |        val resolvedContentType = (contentType ?: preset.second ?: "application/json").takeIf { resolvedBody.isNotEmpty() }
             |        val resolvedId = id ?: if (host == null) ${literal(stub.definition.operationId)} else ${literal(stub.definition.operationId)} + "@" + host.lowercase()
             |        return OverrideRule(

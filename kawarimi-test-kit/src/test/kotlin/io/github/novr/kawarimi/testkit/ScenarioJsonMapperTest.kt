@@ -20,6 +20,7 @@ class ScenarioJsonMapperTest {
                                 rowId = "row-1",
                                 method = "post",
                                 path = "/items/{id}",
+                                host = "Api.Example.com",
                                 pathMatchType = "TEMPLATE",
                                 query = mapOf("q" to "1"),
                                 headers = mapOf("X-Test" to "a"),
@@ -36,6 +37,7 @@ class ScenarioJsonMapperTest {
             ).rules.single()
         assertEquals("row-1", rule.id)
         assertEquals(HttpMethod.POST, rule.matcher.method)
+        assertEquals("api.example.com", rule.matcher.host)
         assertEquals(201, rule.response.statusCode)
         assertEquals("b", rule.response.headers["X-Resp"])
         assertEquals(10, rule.response.delayMillis)

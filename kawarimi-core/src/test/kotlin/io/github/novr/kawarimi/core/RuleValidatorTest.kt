@@ -59,6 +59,15 @@ class RuleValidatorTest {
     assertTrue(issues.any { it.code == "FORBIDDEN_RESPONSE_HEADER" })
   }
 
+  @Test
+  fun rejectsHostsThatNeverMatch() {
+    listOf("", " ", "https://a.example", "a.example/api", "a.example:8080", "[::1]").forEach { assertHasError(hostRule(it)) }
+    listOf(null, "a.example", "A.Example", "127.0.0.1", "::1").forEach { assertNoError(hostRule(it)) }
+  }
+
+  private fun hostRule(host: String?) =
+    OverrideRule("h", RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/a"), host = host), StubResponse.json("{}"))
+
   private fun rule(id: String = "r", status: Int = 200, delayMillis: Long = 0) =
     OverrideRule(
       id = id,

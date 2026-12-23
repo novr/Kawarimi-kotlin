@@ -59,9 +59,10 @@ KawarimiSpec.operations                                                         
 ```
 
 - Default response: lowest 2xx, then `2XX`, `default`, then the lowest other status. JSON is preferred over other media types.
-- Response selection: pass `statusCode` and/or `example` to pick another response declared in the document. If `statusCode` is not declared in the document and `body` is omitted, the response body is empty. Passing an unknown `example` name throws `IllegalArgumentException`.
-- Host matching: `host` defaults to `null` (matches any host). Set `host` when an `OkHttpClient` is shared across multiple APIs.
-- Matching order: higher `priority` first, then more specific path (`Exact` > `Template` > `Prefix`), then registration order.
+- Response selection: `statusCode` picks the declared response by exact status, then range (`4XX`), then `default`; if none is declared, the body is empty. `example` is looked up only in that response, and an unknown name throws `IllegalArgumentException`. 204, 205 and 304 never get a body from the document.
+- Host matching: `host` defaults to `null` (any host). Set it when an `OkHttpClient` is shared across multiple APIs. Use the bare host name, without scheme, port or path; anything else is rejected as `INVALID_HOST`.
+- Rule ids: `operationId`, or `operationId@host` when `host` is set. `upsertRule` replaces by id, so after `defaultRules(host = "api.example.com")` pass the same `host` to override a default. Without it the rule is added separately and the host-specific default still wins. Pass `id` to keep several rules for one operation.
+- Matching order: higher `priority` first, then rules with a `host`, then more specific path (`Exact` > `Template` > `Prefix`), then registration order.
 - Body: `examples`, then `example`, then a value synthesized from `schema`.
 - The build logs a `kawarimi:` warning for whatever cannot be expanded: external `$ref`, own `servers`, TRACE, path segments such as `{name}.json`, a non-JSON body without an example, or a schema that expands to more than 5,000 values.
 
@@ -96,7 +97,7 @@ The Gradle plugin automatically registers `verifyReleaseHasNoKawarimi` on Androi
 ./gradlew :app:verifyReleaseHasNoKawarimi
 ```
 
-It fails if any artifact in `io.github.novr.kawarimi` is present on `releaseCompileClasspath` or `releaseRuntimeClasspath` (including via composite builds).
+It checks the compile and runtime classpaths of every variant whose build type is not in `kawarimi.buildTypes`, including product flavors and custom build types, and fails if any contains an `io.github.novr.kawarimi` artifact (including via composite builds). It also fails if there is no variant to check.
 
 ## Contract check
 
