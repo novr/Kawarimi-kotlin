@@ -51,7 +51,7 @@ Libraries target Java 11; the Gradle plugin needs Java 17.
 ## Build
 
 ```bash
-./gradlew :kawarimi-core:test :kawarimi-okhttp:testDebugUnitTest :kawarimi-henge:testDebugUnitTest :kawarimi-test-kit:test :kawarimi-openapi:test :kawarimi-gradle-plugin:test verifyCorePurity verifyOkHttpNotPublished :kawarimi-core:apiCheck :kawarimi-okhttp:apiCheck :kawarimi-henge:apiCheck
+./gradlew :kawarimi-core:test :kawarimi-okhttp:testDebugUnitTest :kawarimi-henge:testDebugUnitTest :kawarimi-test-kit:test :kawarimi-openapi:test :kawarimi-gradle-plugin:test :kawarimi-gradle-plugin:validatePlugins verifyCorePurity verifyOkHttpNotPublished :kawarimi-core:apiCheck :kawarimi-okhttp:apiCheck :kawarimi-henge:apiCheck
 ```
 
 Requires Android SDK for `kawarimi-okhttp` (set `local.properties` `sdk.dir=...`).

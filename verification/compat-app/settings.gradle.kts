@@ -1,9 +1,9 @@
 pluginManagement {
     repositories {
+        gradlePluginPortal()
         maven("../../build/staging-repo")
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
