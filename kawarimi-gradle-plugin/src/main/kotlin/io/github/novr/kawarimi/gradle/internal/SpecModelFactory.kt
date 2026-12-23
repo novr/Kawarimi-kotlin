@@ -32,10 +32,10 @@ internal object SpecModelFactory {
             val definition =
                 OperationDefinition(id, operation.method, BasePaths.join(basePath, operation.path), operation.responses.keys)
             operations += definition
-            val content = StubContentFactory(document) { warnings += "$id: $it" }.create(operation)
+            val (content, variants) = StubContentFactory(document) { warnings += "$id: $it" }.create(operation)
             val errors = validate(definition, content)
             if (errors.isEmpty()) {
-                stubs += OperationStub(definition, unique(identifier(id), names), content)
+                stubs += OperationStub(definition, unique(identifier(id), names), content, variants)
             } else {
                 warnings += "$id: no rule generated: ${errors.joinToString("; ")}"
             }

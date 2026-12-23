@@ -66,6 +66,10 @@ class GeneratedCodeTest {
                 KawarimiSpec.operations.forEach { println("op|" + it.operationId + "|" + it.method + "|" + it.path + "|" + it.responseKeys) }
                 val custom = KawarimiSpec.special(statusCode = 500, body = "x", contentType = "text/plain")
                 println("custom|" + store.replace(listOf(custom)).rules.single().response.statusCode)
+                val empty500 = KawarimiSpec.special(statusCode = 500)
+                println("empty500|" + empty500.response.statusCode + "|" + empty500.response.contentType + "|" + empty500.response.bodyBytes().decodeToString())
+                val hostScoped = KawarimiSpec.special(host = "api.example.com")
+                println("host|" + hostScoped.matcher.host)
             }
             """.trimIndent(),
         )
@@ -139,6 +143,8 @@ class GeneratedCodeTest {
         assertTrue("op|getFile|GET|/api/files/{name}.json|[200]" in lines, result.output)
         assertTrue("op|range|GET|/api/range|[404, 2XX]" in lines, result.output)
         assertTrue("custom|500" in lines, result.output)
+        assertTrue("empty500|500|null|" in lines, result.output)
+        assertTrue("host|api.example.com" in lines, result.output)
         assertTrue(result.output.contains("kawarimi: getFile: no rule generated"), result.output)
         assertTrue(result.output.contains("kawarimi: /other: skipped"), result.output)
         assertEquals(TaskOutcome.UP_TO_DATE, runner("generateKawarimiSpec").build().task(":generateKawarimiSpec")?.outcome)
@@ -171,6 +177,58 @@ class GeneratedCodeTest {
         append("kawarimi { sourceSet.set(null as String?) }")
         assertFalse(runner("compileKotlin", "--dry-run").build().output.contains("generateKawarimiSpec"))
         assertTrue(runner("compileTestKotlin", "--dry-run").build().output.contains("generateKawarimiSpec"))
+    }
+
+    @Test
+    fun selectsDeclaredStatusAndNamedExamples() {
+        writeSpec(
+            """
+            /items:
+              get:
+                operationId: listItems
+                responses:
+                  200:
+                    content:
+                      application/json:
+                        examples:
+                          populated: { value: [{ id: 1 }] }
+                          empty: { value: [] }
+                  404:
+                    content:
+                      application/json:
+                        example: { error: not_found }
+            """,
+        )
+        dir.resolve("src/main/kotlin/Main.kt").writeText(
+            """
+            import com.example.`object`.KawarimiSpec
+
+            internal fun main() {
+                val defaultRule = KawarimiSpec.listItems()
+                val emptyExample = KawarimiSpec.listItems(example = "empty")
+                val notFound = KawarimiSpec.listItems(statusCode = 404)
+                val unknownStatus = KawarimiSpec.listItems(statusCode = 500)
+                println("default|" + defaultRule.response.statusCode + "|" + defaultRule.response.bodyBytes().decodeToString())
+                println("empty|" + emptyExample.response.statusCode + "|" + emptyExample.response.bodyBytes().decodeToString())
+                println("404|" + notFound.response.statusCode + "|" + notFound.response.bodyBytes().decodeToString())
+                println("500|" + unknownStatus.response.statusCode + "|" + unknownStatus.response.bodyBytes().decodeToString())
+                val threw =
+                    try {
+                        KawarimiSpec.listItems(example = "missing")
+                        false
+                    } catch (_: IllegalArgumentException) {
+                        true
+                    }
+                println("threw|" + threw)
+            }
+            """.trimIndent(),
+        )
+        val lines = runner("run").build().output.lines()
+        assertTrue("""default|200|[{"id":1}]""" in lines, lines.joinToString("\n"))
+        assertTrue("empty|200|[]" in lines, lines.joinToString("\n"))
+        assertTrue("""404|404|{"error":"not_found"}""" in lines, lines.joinToString("\n"))
+        assertTrue("500|500|" in lines, lines.joinToString("\n"))
+        assertTrue("threw|true" in lines, lines.joinToString("\n"))
     }
 
     @Test

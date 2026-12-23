@@ -13,6 +13,13 @@ internal class OperationStub(
     val definition: OperationDefinition,
     val functionName: String,
     val response: StubContent,
+    val variants: List<ResponseVariant> = emptyList(),
+)
+
+internal data class ResponseVariant(
+    val statusCode: Int,
+    val exampleName: String?,
+    val content: StubContent,
 )
 
 internal data class StubContent(
