@@ -114,6 +114,13 @@ Limitations aligned with KawarimiServer:
 - `Authorization` and other headers are sent to the sidecar; cookies for the original host are not added by `CookieJar`.
 - Optional `scenarioIdProvider` adds `X-Kawarimi-Scenario-Id` / `X-Kawarimi-Id` on redirected requests; call `resetScenario` / `resetAllScenarios` from tests.
 
+### Manual smoke with KawarimiServer
+
+1. Run [KawarimiServer](https://github.com/novr/Kawarimi) on a Mac (Henge) with the same OpenAPI document as the app.
+2. Point the debug app at the sidecar (`installKawarimiServer`, emulator `10.0.2.2` or `adb reverse` on device).
+3. Call an API whose host is listed in `hosts`; confirm traffic hits the server (logs or Henge on macOS).
+4. Exercise a scenario that returns `X-Next-Kawarimi-Id` and send a follow-up request; confirm the client sends `X-Kawarimi-Id` without extra app code.
+
 ## In-app admin UI (`kawarimi-henge`)
 
 ```kotlin
