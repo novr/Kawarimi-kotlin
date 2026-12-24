@@ -238,6 +238,19 @@ class HengeControllerTest {
     }
 
     @Test
+    fun failureModeMarksDocumentedResponseAsCustom() {
+        val store = AtomicRuleStore(listOf(mock.createRule(options[0], null)))
+        val controller = HengeController(store, listOf(mock), emptyList())
+        assertFalse(controller.operations().single().custom)
+
+        val rule = controller.operationRule("getGreeting")!!
+        controller.saveResponse(rule, 200, """{"message":"hi"}""", 0, MockFailureMode.HANG)
+        val state = controller.operations().single()
+        assertTrue(state.custom)
+        assertNull(state.selectedOption)
+    }
+
+    @Test
     fun savingWithoutChangesDoesNotNotify() {
         var notifications = 0
         val store = AtomicRuleStore()
