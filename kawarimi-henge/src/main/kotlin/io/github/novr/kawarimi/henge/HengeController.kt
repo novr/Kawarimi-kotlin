@@ -141,6 +141,7 @@ public class HengeController(
     private fun responsesEqual(left: StubResponse, right: StubResponse): Boolean =
         left.statusCode == right.statusCode &&
             left.contentType == right.contentType &&
+            left.failureMode == right.failureMode &&
             left.bodyBytes().contentEquals(right.bodyBytes())
 
     private fun StubResponse.copyPreservingTiming(previous: StubResponse?): StubResponse =

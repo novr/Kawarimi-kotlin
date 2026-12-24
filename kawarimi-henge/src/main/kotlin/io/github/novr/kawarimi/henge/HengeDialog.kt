@@ -221,7 +221,7 @@ internal class HengeDialog(
                     isChecked = state.enabled
                     setOnCheckedChangeListener { _, checked ->
                         controller.setEnabled(state.operationId, checked)
-                        renderScenarios()
+                        list.post { render() }
                     }
                 },
             )
@@ -275,7 +275,7 @@ internal class HengeDialog(
                     isChecked = extra.enabled
                     setOnCheckedChangeListener { _, checked ->
                         controller.setExtraEnabled(extra.ruleId, checked)
-                        renderScenarios()
+                        list.post { render() }
                     }
                 },
             )
