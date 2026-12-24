@@ -2,6 +2,7 @@ package io.github.novr.kawarimi.okhttp.internal
 
 import io.github.novr.kawarimi.core.StubResponse
 import io.github.novr.kawarimi.okhttp.KawarimiHeaders
+import io.github.novr.kawarimi.okhttp.KawarimiScenarioHeaders
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
 import okhttp3.Request
@@ -9,7 +10,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 
 internal object SyntheticResponseFactory {
-    fun create(request: Request, stub: StubResponse): Response {
+    fun create(request: Request, stub: StubResponse, nextKawarimiId: String? = null): Response {
         val mediaType = stub.contentType?.toMediaTypeOrNull()
         val builder =
             Response.Builder()
@@ -27,6 +28,7 @@ internal object SyntheticResponseFactory {
                 builder.header(name, value)
             }
         }
+        nextKawarimiId?.let { builder.header(KawarimiScenarioHeaders.NEXT_KAWARIMI_ID, it) }
         return builder.build()
     }
 
