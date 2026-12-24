@@ -26,6 +26,7 @@ public final class io/github/novr/kawarimi/okhttp/InterceptorPlacement$Last : io
 }
 
 public final class io/github/novr/kawarimi/okhttp/KawarimiHeaders {
+	public static final field EXAMPLE_ID Ljava/lang/String;
 	public static final field INSTANCE Lio/github/novr/kawarimi/okhttp/KawarimiHeaders;
 	public static final field OVERRIDE_NAME Ljava/lang/String;
 	public static final field OVERRIDE_VALUE Ljava/lang/String;

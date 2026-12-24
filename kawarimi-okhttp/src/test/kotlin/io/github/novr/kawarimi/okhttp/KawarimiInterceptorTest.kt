@@ -253,6 +253,47 @@ class KawarimiInterceptorTest {
         assertEquals(1, server.requestCount)
     }
 
+    @Test
+    fun exampleIdHeaderSelectsRule() {
+        val populated = itemsRule(StubResponse.json("[1]"))
+        store.replace(listOf(populated, populated.copy(id = "empty", response = StubResponse.json("[]"), exampleId = "empty")))
+        fun body(exampleId: String?) =
+            client.newCall(itemsRequest(exampleId)).execute().use { it.body.string() }
+
+        assertEquals("[]", body("empty"))
+        assertEquals("[1]", body("unknown"))
+        assertEquals("[1]", body(null))
+        assertEquals(listOf("empty", "items", "items"), events.map { it.ruleId })
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun passthroughRemovesOnlyExampleIdHeader() {
+        val base =
+            itemsRequest("empty")
+                .newBuilder()
+                .header(KawarimiScenarioHeaders.SCENARIO_ID, "flow")
+                .header("X-A", "1")
+                .build()
+        val requests =
+            listOf(
+                base,
+                base.newBuilder().method("PROPFIND", null).build(),
+                base.newBuilder().header("Upgrade", "websocket").build(),
+            )
+        requests.forEach { request ->
+            server.enqueue(MockResponse(body = "real"))
+            client.newCall(request).execute().close()
+            val recorded = server.takeRequest()
+            assertNull(recorded.headers[KawarimiHeaders.EXAMPLE_ID])
+            assertEquals("flow", recorded.headers[KawarimiScenarioHeaders.SCENARIO_ID])
+            assertEquals("1", recorded.headers["X-A"])
+        }
+    }
+
+    private fun itemsRequest(exampleId: String?): Request =
+        request("/v1/items").newBuilder().apply { exampleId?.let { header(KawarimiHeaders.EXAMPLE_ID, it) } }.build()
+
     private fun assertCanceledQuickly(call: Call, result: CompletableFuture<*>) {
         Thread.sleep(200)
         assertTrue(!result.isDone)

@@ -9,6 +9,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.Response
 
 public class KawarimiInterceptor(
@@ -19,9 +20,9 @@ public class KawarimiInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.header("Upgrade")?.equals("websocket", ignoreCase = true) == true) {
-            return chain.proceed(request)
+            return proceedUnmatched(chain, request)
         }
-        val method = HttpMethod.parseOrNull(request.method) ?: return chain.proceed(request)
+        val method = HttpMethod.parseOrNull(request.method) ?: return proceedUnmatched(chain, request)
 
         val kawarimiRequest =
             KawarimiRequest(
@@ -39,7 +40,7 @@ public class KawarimiInterceptor(
                 host = request.url.host,
             )
 
-        val match = store.match(kawarimiRequest) ?: return chain.proceed(request)
+        val match = store.match(kawarimiRequest) ?: return proceedUnmatched(chain, request)
         val stub = match.rule.response
         val event =
             MatchEvent(
@@ -68,6 +69,12 @@ public class KawarimiInterceptor(
         val response = SyntheticResponseFactory.create(request, stub)
         dispatchMatched(event)
         return response
+    }
+
+    // Scenario headers are kept because KawarimiServerInterceptor reads them further down the chain.
+    private fun proceedUnmatched(chain: Interceptor.Chain, request: Request): Response {
+        if (request.header(KawarimiHeaders.EXAMPLE_ID) == null) return chain.proceed(request)
+        return chain.proceed(request.newBuilder().removeHeader(KawarimiHeaders.EXAMPLE_ID).build())
     }
 
     private fun hangUntilCanceled(chain: Interceptor.Chain): Nothing {
