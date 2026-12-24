@@ -29,7 +29,7 @@
 - `kawarimi-gradle-plugin`: `openapi.yml` からビルド時に `KawarimiSpec`・デフォルト JSON スタブ・`OverrideRule` 群を展開する Gradle プラグイン。
 - `kawarimi-openapi`: OpenAPI 文書の読み取り（`kawarimi-gradle-plugin` と `kawarimi-test-kit` の内部用。公開 API として互換性を保証せず、端末には載せない）。
 - `kawarimi-core`: ルールモデル・ストア・マッチング・基本妥当性（純 Kotlin / Android 非依存）。
-- `kawarimi-okhttp`: OkHttp 向け差し替え Interceptor、本家 `KawarimiServer` への接続先切り替え、組み込み口（`debug` / `androidTest` 前提）。
+- `kawarimi-okhttp`: OkHttp 向け差し替え Interceptor、本家 `KawarimiServer` への接続先切り替えと管理 API クライアント、組み込み口（`debug` / `androidTest` 前提）。
 - `kawarimi-henge`: 実行中アプリ内で `RuleStore` を閲覧・切り替えする管理 UI（`debug` 前提）。
 - `kawarimi-test-kit`: シナリオ/スタブ JSON の網羅および OpenAPI とのパス・メソッド整合検証（JVM テスト/CI 向け）。
 
