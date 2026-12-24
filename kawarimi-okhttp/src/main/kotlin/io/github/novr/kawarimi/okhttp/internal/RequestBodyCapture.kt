@@ -70,8 +70,8 @@ internal class RequestBodyCapture {
                 }
             }.buffer()
         body.writeTo(observed)
-        // Not flush: it would also flush the connection.
-        observed.emit()
+        // Some bodies, such as gzip wrappers, close the sink. Not flush: it would also flush the connection.
+        if (observed.isOpen) observed.emit()
         markComplete()
     }
 

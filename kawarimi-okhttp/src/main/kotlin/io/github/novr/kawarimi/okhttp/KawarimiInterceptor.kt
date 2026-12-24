@@ -51,8 +51,8 @@ public class KawarimiInterceptor private constructor(
      * @param scenarioIdProvider selects the scenario of a request without a valid `X-Kawarimi-Scenario-Id` header.
      * Return null for requests outside the flow: a request that its scenario does not answer restarts that scenario.
      * @param unmatched applies to requests that no scenario, rule or handler answers.
-     * @param historyStore records every request that reaches this interceptor. When null, request bodies are left
-     * untouched.
+     * @param historyStore records the requests that reach this interceptor, except those of the `__kawarimi` admin API.
+     * When null, request bodies are left untouched.
      */
     public constructor(
         store: RuleStore,

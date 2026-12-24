@@ -315,7 +315,8 @@ history.clear() // for example between tests
 - `authorization`, `proxy-authorization`, `cookie` and `set-cookie` headers are stored as `[redacted]`. **Other headers, query items and bodies are stored as they are**, so do not log or upload the history if they can contain secrets.
 - Headers added after this interceptor are not recorded. These include cookies from OkHttp's `CookieJar` and the `Content-Type` of a `RequestBody`.
 - `body` is UTF-8 text of up to 1 MiB, and null for binary and duplex bodies. When a request is passed on, only the bytes actually sent are recorded.
-- To observe a request that is passed on, its body is wrapped. A later interceptor that checks the type, such as `body is FormBody`, no longer recognizes it. Place that interceptor before Kawarimi, or do not set `historyStore`.
+- If a handler reads a one-shot body, that body can no longer be recorded, so `body` is null.
+- To observe a request that is passed on, its body is wrapped. A later interceptor that checks the type, such as `body is FormBody`, no longer recognizes it, and `response.request.body` is the wrapper too. Place that interceptor before Kawarimi, or do not set `historyStore`.
 - The history is in memory only. If the app sends many large bodies, lower `maxEntries`.
 - `__kawarimi` admin requests are not recorded. Resetting rules or scenarios does not clear the history.
 

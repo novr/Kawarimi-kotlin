@@ -28,6 +28,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
 import okio.BufferedSink
 import okio.ByteString.Companion.toByteString
+import okio.GzipSink
+import okio.GzipSource
+import okio.buffer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -188,6 +191,48 @@ class KawarimiInterceptorHistoryTest {
             }
         passthrough.send(post("payload".toRequestBody()), reader)
         assertEquals("payload", single().body)
+    }
+
+    @Test
+    fun bodyThatClosesTheSinkIsSentAndRecorded() {
+        store.replace(listOf(rule("rule")))
+        val body =
+            object : RequestBody() {
+                override fun contentType(): MediaType? = null
+
+                override fun writeTo(sink: BufferedSink) {
+                    sink.writeUtf8("payload")
+                    sink.close()
+                }
+            }
+        assertEquals("rule", strict.send(post(body)))
+        server.enqueue(MockResponse(body = "real"))
+        assertEquals("real", passthrough.send(post(body, "/v1/pets")))
+        assertEquals("payload", server.takeRequest().body?.utf8())
+        assertEquals(listOf("payload", "payload"), history.requests().map { it.body })
+    }
+
+    @Test
+    fun gzipInterceptorBeforeKawarimiStillWorks() {
+        val gzip =
+            Interceptor { chain ->
+                val original = chain.request().body!!
+                val compressed =
+                    object : RequestBody() {
+                        override fun contentType(): MediaType? = original.contentType()
+
+                        override fun writeTo(sink: BufferedSink) = GzipSink(sink).buffer().use { original.writeTo(it) }
+                    }
+                chain.proceed(chain.request().newBuilder().header("Content-Encoding", "gzip").post(compressed).build())
+            }
+        server.enqueue(MockResponse(body = "real"))
+        val client = OkHttpClient.Builder().addInterceptor(gzip).addInterceptor(passthrough).build()
+        client.newCall(post("payload".toRequestBody())).execute().use { assertEquals(200, it.code) }
+
+        val sent = Buffer().write(server.takeRequest().body!!)
+        assertEquals("payload", GzipSource(sent).buffer().readUtf8())
+        assertOutcome(single(), RecordedProxyAction.PASSTHROUGH, null, 200)
+        assertNull(single().body)
     }
 
     @Test
