@@ -30,7 +30,7 @@ store.upsertRule(KawarimiSpec.getGreeting(example = "empty", host = "api.example
 - `kawarimi-gradle-plugin` — generates `KawarimiSpec` (operations, default rules, per-operation builders) from OpenAPI
 - `kawarimi-openapi` — internal OpenAPI reader shared by the plugin and the test kit, not a stable API
 - `kawarimi-core` — pure Kotlin rules, snapshot store, matching
-- `kawarimi-okhttp` — OkHttp local mock interceptor and optional KawarimiServer redirect (`debug` / `androidTest`)
+- `kawarimi-okhttp` — OkHttp local mock interceptor, optional KawarimiServer redirect and admin API client (`debug` / `androidTest`)
 - `kawarimi-henge` — in-app admin UI for `RuleStore` (`debug`)
 - `kawarimi-test-kit` — JVM scenario JSON and OpenAPI checks
 

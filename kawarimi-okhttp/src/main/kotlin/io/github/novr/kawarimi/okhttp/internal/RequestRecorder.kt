@@ -71,6 +71,6 @@ internal class RequestRecorder private constructor(
     companion object {
         /** Returns null for the admin API of a KawarimiServer, which is not app traffic. */
         fun create(store: KawarimiRequestHistoryStore, request: Request): RequestRecorder? =
-            if ("__kawarimi" in request.url.pathSegments) null else RequestRecorder(store, request)
+            if (ADMIN_PATH_SEGMENT in request.url.pathSegments) null else RequestRecorder(store, request)
     }
 }

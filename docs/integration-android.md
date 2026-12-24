@@ -140,6 +140,42 @@ Limitations aligned with KawarimiServer:
 - `Authorization` and other headers are sent to the sidecar; cookies for the original host are not added by `CookieJar`.
 - Optional `scenarioIdProvider` adds `X-Kawarimi-Scenario-Id` / `X-Kawarimi-Id` on redirected requests; call `resetScenario` / `resetAllScenarios` from tests.
 
+### Controlling KawarimiServer
+
+`KawarimiApiClient` calls the server's admin API (`{baseUrl}/__kawarimi/*`), for example to set up a response in a test and check what the server received:
+
+```kotlin
+val admin = KawarimiApiClient("http://10.0.2.2:8080/v1")
+
+admin.configure(MockOverride(path = "/v1/items", method = "GET", statusCode = 503))
+// ... run the code under test ...
+val received = admin.fetchRequests(path = "/v1/items", method = "GET")
+
+admin.reset()
+admin.clearRequests()
+```
+
+| Method | Admin route |
+|---|---|
+| `fetchSpec` | `GET spec` |
+| `fetchOverrides` | `GET status` |
+| `fetchScenarios` | `GET scenarios` |
+| `configure` / `removeOverride` | `POST configure` / `POST remove` |
+| `reset` | `POST reset` |
+| `reload` | `POST reload` |
+| `fetchRequests` / `clearRequests` | `GET requests` / `DELETE requests` |
+
+- `baseUrl` includes the path prefix that the server uses for the API, unlike `serverOrigin` above.
+- Calls block. On Android, make them off the main thread.
+- Pass an `OkHttpClient` only if you need custom settings, and not one with Kawarimi interceptors: they could answer, redirect or reject admin requests.
+- `configure`, `removeOverride` and `reset` return the server's overrides after the change. To change a fetched override, use `copy(...)` so that its `rowId` is kept.
+- If several enabled overrides match a request, the server prefers the lowest status code, so disable or remove a `200` override before relying on a `503` one.
+- Changes affect every client of the server, and a file-backed server normally saves them to `kawarimi.json`. `reset` then **deletes all saved overrides**.
+- `reset` does not affect scenario progress or recorded requests. Use `resetAllScenarios` and `clearRequests` for those.
+- `KawarimiApiException` has the `statusCode` and `body` of a rejected or unreadable response. `fetchRequests` and `clearRequests` normally fail with 404 if the server has no request history.
+- The client works with the server only. It does not read or change a local `RuleStore`.
+- `kawarimi-okhttp` brings `kotlinx-serialization-json` into the build types that use it.
+
 ### Manual smoke with KawarimiServer
 
 1. Run [KawarimiServer](https://github.com/novr/Kawarimi) on a Mac (Henge) with the same OpenAPI document as the app.

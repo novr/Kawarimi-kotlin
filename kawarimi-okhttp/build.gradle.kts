@@ -50,6 +50,7 @@ kotlin {
 dependencies {
     api(project(":kawarimi-core"))
     compileOnly(libs.okhttp.min)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.okhttp)
     testImplementation(libs.okhttp.mockwebserver3)
