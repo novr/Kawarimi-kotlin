@@ -168,6 +168,72 @@ Request.Builder()
 - OkHttp rejects non-ASCII header values, so examples with such names need a rule with an ASCII `exampleId`.
 - `KawarimiInterceptor` removes this header from requests it does not answer, so with the order above KawarimiServer does not receive it. With `KawarimiServerInterceptor` alone, it does.
 
+## Multi-step scenarios
+
+A scenario answers successive requests with different rules, without KawarimiServer. Each case names the rule that answers a step and the `next` step:
+
+```kotlin
+val store = AtomicRuleStore(KawarimiSpec.defaultRules())
+store.upsertRule(KawarimiSpec.listItems(example = "empty", id = "items-empty").copy(enabled = false))
+store.upsertRule(KawarimiSpec.listItems(statusCode = 500, id = "items-error").copy(enabled = false))
+
+val interceptor = KawarimiInterceptor(
+    store,
+    scenarios = listOf(
+        KawarimiScenario(
+            scenarioId = "items",
+            initial = "empty",
+            cases = listOf(
+                KawarimiScenarioCase(kawarimiId = "empty", ruleId = "items-empty", next = "error"),
+                KawarimiScenarioCase(kawarimiId = "error", ruleId = "items-error"), // no next: starts over
+            ),
+        ),
+    ),
+    scenarioIdProvider = { request -> "items".takeIf { request.url.encodedPath == "/v1/items" } },
+)
+interceptor.resetScenario("items") // or resetAllScenarios(), for example between tests
+```
+
+Headers and transitions follow upstream Kawarimi:
+
+| Header | Direction | Role |
+|---|---|---|
+| `X-Kawarimi-Scenario-Id` | Request | Selects the scenario; wins over `scenarioIdProvider` |
+| `X-Kawarimi-Id` | Request | Selects the step; wins over the recorded one |
+| `X-Next-Kawarimi-Id` | Response | The next step; absent at the end of the flow |
+
+- The interceptor records the next step itself, so the app does not have to send these headers.
+- A step comes before `X-Kawarimi-Example-Id` and the matching order, and uses its rule even if that rule is disabled. Keep step rules disabled so that they do not answer requests outside the flow.
+- Return null from `scenarioIdProvider` for requests outside the flow. If the scenario has no case for a request, the ordinary rules answer it, or it goes to the network, and **the scenario starts over**.
+- Cases may share a `kawarimiId` when their rules match different requests. All conditions of the rule apply, including `host`, `query` and path templates.
+- Concurrent requests of one scenario share its state; the last response wins. A step that fails through `failureMode` or is canceled does not advance.
+- With `scenarios` set, scenario headers are removed from requests the interceptor does not answer, so a later `KawarimiServerInterceptor` does not receive them. Its own `scenarioIdProvider` still works.
+- Mistakes such as an unknown rule id cause a fallback, not an error. Check with `KawarimiScenarioValidator.validate(scenarios, rules)`. Removing a step rule from the store, for example with **Reset** in the admin UI, has the same effect.
+
+In scenario JSON (JVM only), use the upstream scenario format with the existing `rules`:
+
+```json
+{
+  "schemaVersion": 1,
+  "rules": [
+    { "rowId": "items-empty", "method": "GET", "path": "/v1/items", "statusCode": 200, "contentType": "application/json", "body": "[]", "isEnabled": false },
+    { "rowId": "items-error", "method": "GET", "path": "/v1/items", "statusCode": 500, "isEnabled": false }
+  ],
+  "scenarios": [
+    {
+      "scenarioId": "items",
+      "initial": "empty",
+      "cases": [
+        { "kawarimiId": "empty", "next": "error", "rowId": "items-empty", "endpoint": { "method": "GET", "path": "/v1/items" } },
+        { "kawarimiId": "error", "rowId": "items-error" }
+      ]
+    }
+  ]
+}
+```
+
+`endpoint` is optional here; if present, it must match the rule. A scenario has either `cases` or `ruleIds`, not both. `KawarimiAssertions.assertScenarios` checks the steps, and `ScenarioDocument.stepScenarios` returns them for `KawarimiInterceptor`; put `ScenarioDocument.rules` in the store.
+
 ## Simulating network failures
 
 Set `failureMode` on a stub, or on a generated builder, to fail the call instead of answering it:
