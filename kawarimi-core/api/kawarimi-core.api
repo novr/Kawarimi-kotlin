@@ -39,6 +39,79 @@ public final class io/github/novr/kawarimi/core/KawarimiRequest {
 	public fun hashCode ()I
 }
 
+public final class io/github/novr/kawarimi/core/KawarimiScenario {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lio/github/novr/kawarimi/core/KawarimiScenario;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/KawarimiScenario;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/KawarimiScenario;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCases ()Ljava/util/List;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getInitial ()Ljava/lang/String;
+	public final fun getScenarioId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioCase {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/novr/kawarimi/core/KawarimiScenarioCase;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/KawarimiScenarioCase;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/KawarimiScenarioCase;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKawarimiId ()Ljava/lang/String;
+	public final fun getNext ()Ljava/lang/String;
+	public final fun getRuleId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioFallbackReason : java/lang/Enum {
+	public static final field CASE_NOT_FOUND Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static final field DUPLICATE_CASES Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static final field INVALID_TOKEN Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static final field RULE_NOT_FOUND Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static final field SCENARIO_ID_MISSING Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static final field SCENARIO_NOT_FOUND Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+	public static fun values ()[Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+}
+
+public abstract interface class io/github/novr/kawarimi/core/KawarimiScenarioResolution {
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioResolution$Fallback : io/github/novr/kawarimi/core/KawarimiScenarioResolution {
+	public final fun getReason ()Lio/github/novr/kawarimi/core/KawarimiScenarioFallbackReason;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioResolution$Matched : io/github/novr/kawarimi/core/KawarimiScenarioResolution {
+	public final fun getMatch ()Lio/github/novr/kawarimi/core/MatchResult;
+	public final fun getNextKawarimiId ()Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioResolver {
+	public static final field INSTANCE Lio/github/novr/kawarimi/core/KawarimiScenarioResolver;
+	public final fun resolve (Ljava/util/List;Lio/github/novr/kawarimi/core/RuleSnapshot;Lio/github/novr/kawarimi/core/KawarimiRequest;Ljava/lang/String;Ljava/lang/String;)Lio/github/novr/kawarimi/core/KawarimiScenarioResolution;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioTokens {
+	public static final field INSTANCE Lio/github/novr/kawarimi/core/KawarimiScenarioTokens;
+	public final fun normalize (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class io/github/novr/kawarimi/core/KawarimiScenarioValidator {
+	public static final field INSTANCE Lio/github/novr/kawarimi/core/KawarimiScenarioValidator;
+	public final fun validate (Ljava/util/List;Ljava/util/List;)Ljava/util/List;
+}
+
 public final class io/github/novr/kawarimi/core/MatchResult {
 	public final fun getRule ()Lio/github/novr/kawarimi/core/OverrideRule;
 	public final fun getSnapshotVersion ()J
