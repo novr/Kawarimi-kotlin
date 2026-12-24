@@ -1,6 +1,8 @@
 package io.github.novr.kawarimi.testkit
 
 import io.github.novr.kawarimi.core.AtomicRuleStore
+import io.github.novr.kawarimi.core.KawarimiScenario
+import io.github.novr.kawarimi.core.KawarimiScenarioCase
 import io.github.novr.kawarimi.core.MockFailureMode
 import java.nio.file.Files
 import java.nio.file.Path
@@ -94,6 +96,54 @@ class KawarimiJsonScenarioLoaderTest {
         assertThrows(IllegalArgumentException::class.java) { document.rulesFor("unknown") }
         assertThrows(IllegalArgumentException::class.java) { document.rulesFor("orphan") }
     }
+
+    @Test
+    fun loadsUpstreamStepScenario() {
+        val document = load(steps())
+        val expected =
+            KawarimiScenario(
+                scenarioId = "items",
+                initial = "empty",
+                cases =
+                    listOf(
+                        KawarimiScenarioCase("empty", ruleId = "items-empty", next = "filled"),
+                        KawarimiScenarioCase("filled", ruleId = "items-filled"),
+                    ),
+                description = "Fills the list",
+            )
+        assertEquals(listOf(expected), document.stepScenarios)
+        assertEquals(listOf("items-empty" to false, "items-filled" to true), document.rulesFor("items").map { it.id to it.enabled })
+        assertEquals(emptyList<VerificationIssue>(), ScenarioCoverageVerifier.verify(document, emptySet()).issues)
+    }
+
+    @Test
+    fun endpointIsOptionalButMustMatchTheRule() {
+        val endpoint = ""","endpoint":{"method":"GET","path":"/v1/items"}"""
+        assertEquals(load(steps()).stepScenarios, load(steps().replace(endpoint, "")).stepScenarios)
+        assertFails(steps().replace(endpoint, endpoint.replace("GET", "POST")))
+        assertFails(steps().replace(endpoint, endpoint.replace("/v1/items", "/v1/pets")))
+    }
+
+    @Test
+    fun rejectsMixedScenarioForms() {
+        listOf(
+            """{"id":"s"}""",
+            """{"id":"s","ruleIds":[],"initial":"a"}""",
+            """{"id":"s","ruleIds":[],"description":"d"}""",
+            """{"id":"s","ruleIds":[],"initial":"a","cases":[]}""",
+            """{"id":"s","cases":[]}""",
+        ).forEach { assertFails("""{"schemaVersion":1,"scenarios":[$it]}""") }
+    }
+
+    private fun steps() =
+        """
+        {"schemaVersion":1,"rules":[
+          {"rowId":"items-empty","method":"GET","path":"/v1/items","statusCode":204,"isEnabled":false},
+          {"rowId":"items-filled","method":"GET","path":"/v1/items","statusCode":204}],
+         "scenarios":[{"scenarioId":"items","initial":"empty","description":"Fills the list","cases":[
+          {"kawarimiId":"empty","next":"filled","rowId":"items-empty","endpoint":{"method":"GET","path":"/v1/items"}},
+          {"kawarimiId":"filled","rowId":"items-filled","endpoint":{"method":"GET","path":"/v1/items"}}]}]}
+        """.trimIndent()
 
     private fun rule(extra: String): String {
         val suffix = if (extra.isEmpty()) "" else ",$extra"

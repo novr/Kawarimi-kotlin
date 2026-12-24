@@ -1,5 +1,7 @@
 package io.github.novr.kawarimi.testkit
 
+import io.github.novr.kawarimi.core.KawarimiScenarioValidator
+import io.github.novr.kawarimi.core.OverrideRule
 import io.github.novr.kawarimi.core.PathMatcher
 import io.github.novr.kawarimi.core.RequestMatcher
 import io.github.novr.kawarimi.core.RuleValidator
@@ -14,7 +16,10 @@ public object ScenarioCoverageVerifier {
         ignored: Set<Endpoint> = emptySet(),
     ): VerificationReport {
         val issues = mutableListOf<VerificationIssue>()
-        RuleValidator.validate(document.rules).forEach { issue ->
+        val coreIssues =
+            RuleValidator.validate(document.rules) +
+                KawarimiScenarioValidator.validate(document.stepScenarios, document.rules)
+        coreIssues.forEach { issue ->
             issues +=
                 VerificationIssue(
                     severity = issue.severity,
@@ -23,8 +28,10 @@ public object ScenarioCoverageVerifier {
                     message = issue.message,
                 )
         }
-        val scenarioIds = document.scenarios.map { it.id }
-        scenarioIds.groupingBy { it }.eachCount().filter { it.value > 1 }.keys.forEach { id ->
+        // KawarimiScenarioValidator has already reported duplicates among multi-step scenarios and their orphan rules.
+        val ruleSets = document.scenarios.filter { it.steps == null }
+        val duplicates = document.scenarios.groupingBy { it.id }.eachCount().filter { it.value > 1 }.keys
+        duplicates.intersect(ruleSets.map { it.id }.toSet()).forEach { id ->
             issues +=
                 VerificationIssue(
                     severity = Severity.ERROR,
@@ -34,7 +41,7 @@ public object ScenarioCoverageVerifier {
                 )
         }
         val ruleIds = document.rules.map { it.id }.toSet()
-        document.scenarios.forEach { scenario ->
+        ruleSets.forEach { scenario ->
             scenario.ruleIds.forEach { ruleId ->
                 if (ruleId !in ruleIds) {
                     issues +=
@@ -47,7 +54,7 @@ public object ScenarioCoverageVerifier {
                 }
             }
         }
-        detectScenarioConflicts(document, issues)
+        detectScenarioConflicts(document.rules, ruleSets, issues)
         val referenced = document.scenarios.flatMap { it.ruleIds }.toSet()
         val expectedPaths = expected.map { it.pathTemplate }.toSet()
         val covered =
@@ -75,14 +82,15 @@ public object ScenarioCoverageVerifier {
     private fun exampleKey(exampleId: String?): String = exampleId?.trim()?.takeIf { it.isNotEmpty() } ?: "__default"
 
     private fun detectScenarioConflicts(
-        document: ScenarioDocument,
+        rules: List<OverrideRule>,
+        ruleSets: List<ScenarioDefinition>,
         issues: MutableList<VerificationIssue>,
     ) {
-        val byId = document.rules.associateBy { it.id }
-        document.scenarios.forEach { scenario ->
-            val rules = scenario.ruleIds.mapNotNull { byId[it] }
+        val byId = rules.associateBy { it.id }
+        ruleSets.forEach { scenario ->
+            val scenarioRules = scenario.ruleIds.mapNotNull { byId[it] }
             val seen = mutableSetOf<Triple<RequestMatcher, Int, String>>()
-            rules.forEach { rule ->
+            scenarioRules.forEach { rule ->
                 if (!seen.add(Triple(rule.matcher, rule.priority, exampleKey(rule.exampleId)))) {
                     issues +=
                         VerificationIssue(

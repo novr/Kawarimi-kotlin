@@ -1,6 +1,8 @@
 package io.github.novr.kawarimi.testkit
 
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.KawarimiScenario
+import io.github.novr.kawarimi.core.KawarimiScenarioCase
 import io.github.novr.kawarimi.core.OverrideRule
 import io.github.novr.kawarimi.core.PathMatcher
 import io.github.novr.kawarimi.core.RequestMatcher
@@ -71,6 +73,23 @@ class ScenarioCoverageVerifierTest {
             listOf("SCENARIO_RULE_CONFLICT"),
             codes(listOf(rule("a", path), rule("b", path).copy(exampleId = "__default")), emptySet(), scenario),
         )
+    }
+
+    @Test
+    fun stepScenarioReportsItsOwnIssuesOnce() {
+        val path = PathMatcher.Exact("/v1/items")
+        val rules = listOf(rule("a", path), rule("b", path))
+        fun steps(vararg ruleIds: String) =
+            ScenarioDefinition(
+                id = "s",
+                ruleIds = ruleIds.toList(),
+                steps = KawarimiScenario("s", "0", ruleIds.mapIndexed { i, id -> KawarimiScenarioCase("$i", ruleId = id) }),
+            )
+        assertEquals(emptyList<String>(), codes(rules, emptySet(), listOf(steps("a", "b"))))
+        assertEquals(listOf("ORPHAN_RULE_ID"), codes(rules, emptySet(), listOf(steps("a", "x"))))
+        assertEquals(listOf("DUPLICATE_SCENARIO_ID"), codes(rules, emptySet(), listOf(steps("a"), steps("b"))))
+        val mixed = listOf(steps("a"), ScenarioDefinition("s", listOf("b")))
+        assertEquals(listOf("DUPLICATE_SCENARIO_ID"), codes(rules, emptySet(), mixed))
     }
 
     private fun rule(id: String, path: PathMatcher, query: Map<String, String?> = emptyMap()) =

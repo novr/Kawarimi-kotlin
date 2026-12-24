@@ -36,5 +36,22 @@ internal data class RuleDto(
 internal data class ScenarioDto(
     val id: String? = null,
     @SerialName("scenarioId") val scenarioId: String? = null,
-    val ruleIds: List<String>,
+    val ruleIds: List<String>? = null,
+    val initial: String? = null,
+    val cases: List<CaseDto>? = null,
+    val description: String? = null,
+)
+
+@Serializable
+internal data class CaseDto(
+    val kawarimiId: String,
+    val next: String? = null,
+    val rowId: String,
+    val endpoint: EndpointDto? = null,
+)
+
+@Serializable
+internal data class EndpointDto(
+    val method: String,
+    val path: String,
 )
