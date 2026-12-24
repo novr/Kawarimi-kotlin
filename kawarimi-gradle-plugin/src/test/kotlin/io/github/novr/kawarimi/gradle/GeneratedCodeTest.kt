@@ -229,6 +229,7 @@ class GeneratedCodeTest {
             import io.github.novr.kawarimi.core.AtomicRuleStore
             import io.github.novr.kawarimi.core.HttpMethod
             import io.github.novr.kawarimi.core.KawarimiRequest
+            import io.github.novr.kawarimi.core.MockFailureMode
             import io.github.novr.kawarimi.core.upsertRule
 
             internal fun main() {
@@ -255,6 +256,7 @@ class GeneratedCodeTest {
                         true
                     }
                 println("threw|" + threw)
+                println("failure|" + defaultRule.response.failureMode + "|" + KawarimiSpec.listItems(failureMode = MockFailureMode.HANG).response.failureMode)
             }
             """.trimIndent(),
         )
@@ -268,6 +270,7 @@ class GeneratedCodeTest {
         assertTrue("hostB|404" in lines, lines.joinToString("\n"))
         assertTrue("hostCount|2" in lines, lines.joinToString("\n"))
         assertTrue("threw|true" in lines, lines.joinToString("\n"))
+        assertTrue("failure|null|HANG" in lines, lines.joinToString("\n"))
     }
 
     @Test

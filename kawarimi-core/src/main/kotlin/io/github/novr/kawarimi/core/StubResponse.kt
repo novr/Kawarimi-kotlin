@@ -6,6 +6,7 @@ public class StubResponse(
     public val contentType: String? = null,
     headers: Map<String, String> = emptyMap(),
     public val delayMillis: Long = 0L,
+    public val failureMode: MockFailureMode? = null,
 ) {
     private val bodyInternal: ByteArray = body.copyOf()
     public val headers: Map<String, String> = headers.toMap()
@@ -21,7 +22,8 @@ public class StubResponse(
             bodyInternal.contentEquals(other.bodyInternal) &&
             contentType == other.contentType &&
             headers == other.headers &&
-            delayMillis == other.delayMillis
+            delayMillis == other.delayMillis &&
+            failureMode == other.failureMode
     }
 
     override fun hashCode(): Int {
@@ -30,6 +32,7 @@ public class StubResponse(
         result = 31 * result + (contentType?.hashCode() ?: 0)
         result = 31 * result + headers.hashCode()
         result = 31 * result + delayMillis.hashCode()
+        result = 31 * result + (failureMode?.hashCode() ?: 0)
         return result
     }
 
@@ -38,17 +41,20 @@ public class StubResponse(
             body: String,
             statusCode: Int = 200,
             delayMillis: Long = 0L,
+            failureMode: MockFailureMode? = null,
         ): StubResponse =
             StubResponse(
                 statusCode = statusCode,
                 body = body.toByteArray(Charsets.UTF_8),
                 contentType = "application/json; charset=utf-8",
                 delayMillis = delayMillis,
+                failureMode = failureMode,
             )
 
         public fun empty(
             statusCode: Int = 204,
             delayMillis: Long = 0L,
-        ): StubResponse = StubResponse(statusCode = statusCode, delayMillis = delayMillis)
+            failureMode: MockFailureMode? = null,
+        ): StubResponse = StubResponse(statusCode = statusCode, delayMillis = delayMillis, failureMode = failureMode)
     }
 }

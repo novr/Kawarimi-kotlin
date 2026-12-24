@@ -20,6 +20,7 @@ internal object SpecCodeGenerator {
                 package ${packageName.split('.').joinToString(".", transform = ::name)}
 
                 import io.github.novr.kawarimi.core.HttpMethod
+                import io.github.novr.kawarimi.core.MockFailureMode
                 import io.github.novr.kawarimi.core.OperationDefinition
                 import io.github.novr.kawarimi.core.OperationMock
                 import io.github.novr.kawarimi.core.OverrideRule
@@ -163,6 +164,7 @@ internal object SpecCodeGenerator {
             |        delayMillis: Long = 0L,
             |        enabled: Boolean = true,
             |        priority: Int = 0,
+            |        failureMode: MockFailureMode? = null,
             |    ): OverrideRule {
             |        val responseKey =
             |            listOf(statusCode.toString(), "${'$'}{statusCode / 100}XX", "DEFAULT").firstOrNull { it in setOf($declaredKeys) }
@@ -188,6 +190,7 @@ internal object SpecCodeGenerator {
             |                    body = resolvedBody.toByteArray(),
             |                    contentType = resolvedContentType,
             |                    delayMillis = delayMillis,
+            |                    failureMode = failureMode,
             |                ),
             |            enabled = enabled,
             |            priority = priority,

@@ -1,6 +1,7 @@
 package io.github.novr.kawarimi.testkit
 
 import io.github.novr.kawarimi.core.AtomicRuleStore
+import io.github.novr.kawarimi.core.MockFailureMode
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -52,11 +53,21 @@ class KawarimiJsonScenarioLoaderTest {
             """{"schemaVersion":1,"unknown":1}""",
             rule(""""body":"{}","bodyFile":"x.json""""),
             rule(""""pathMatchType":"REGEX""""),
+            rule(""""failureMode":"timeout""""),
+            rule(""""failureMode":"HANG""""),
             rule("").replace("GET", "PROPFIND"),
             rule("").replace(""""id":"r",""", ""),
             rule(""""rowId":"other""""),
             """{"schemaVersion":1,"scenarios":[{"ruleIds":[]}]}""",
         ).forEach { assertFails(it) }
+    }
+
+    @Test
+    fun failureModeUsesUpstreamNames() {
+        val modes =
+            listOf("", """"failureMode":null""", """"failureMode":"hang"""", """"failureMode":"connectionClose"""")
+                .map { load(rule(it)).rules.single().response.failureMode }
+        assertEquals(listOf(null, null, MockFailureMode.HANG, MockFailureMode.CONNECTION_CLOSE), modes)
     }
 
     @Test

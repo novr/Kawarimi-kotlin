@@ -2,6 +2,7 @@ package io.github.novr.kawarimi.henge
 
 import io.github.novr.kawarimi.core.AtomicRuleStore
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.OperationDefinition
 import io.github.novr.kawarimi.core.OperationMock
 import io.github.novr.kawarimi.core.OverrideRule
@@ -11,6 +12,7 @@ import io.github.novr.kawarimi.core.ResponseOption
 import io.github.novr.kawarimi.core.StubResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -59,6 +61,39 @@ class HengeControllerTest {
         controller.selectOption("getGreeting", options[0])
         controller.reset()
         assertEquals("""{"message":"base"}""", String(store.currentSnapshot().rules.single().response.bodyBytes()))
+    }
+
+    @Test
+    fun togglingKeepsFailureModeAndSelectingAnotherResponseClearsIt() {
+        val hanging =
+            OverrideRule(
+                "getGreeting",
+                RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/greet")),
+                StubResponse(200, "[]".toByteArray(), "application/json", delayMillis = 100, failureMode = MockFailureMode.HANG),
+            )
+        val store = AtomicRuleStore(listOf(hanging))
+        val controller = HengeController(store, listOf(mock), listOf(hanging))
+
+        controller.setEnabled("getGreeting", false)
+        controller.setEnabled("getGreeting", true)
+        assertEquals(hanging, store.currentSnapshot().rules.single())
+
+        controller.selectOption("getGreeting", options[0])
+        val selected = store.currentSnapshot().rules.single().response
+        assertNull(selected.failureMode)
+        assertEquals(100, selected.delayMillis)
+    }
+
+    @Test
+    fun selectingKeepsFailureModeOfTheOption() {
+        val failing =
+            OperationMock(definition, options) { option, host ->
+                val rule = mock.createRule(option, host)
+                rule.copy(response = StubResponse(option.statusCode, failureMode = MockFailureMode.CONNECTION_CLOSE))
+            }
+        val store = AtomicRuleStore()
+        HengeController(store, listOf(failing), emptyList()).selectOption("getGreeting", options[1])
+        assertEquals(MockFailureMode.CONNECTION_CLOSE, store.currentSnapshot().rules.single().response.failureMode)
     }
 
     @Test

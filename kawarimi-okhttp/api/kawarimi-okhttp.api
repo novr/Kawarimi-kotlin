@@ -63,16 +63,19 @@ public final class io/github/novr/kawarimi/okhttp/KawarimiServerInterceptor : ok
 }
 
 public final class io/github/novr/kawarimi/okhttp/MatchEvent {
-	public fun <init> (Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;I)V
+	public fun <init> (Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;ILio/github/novr/kawarimi/core/MockFailureMode;)V
+	public synthetic fun <init> (Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;ILio/github/novr/kawarimi/core/MockFailureMode;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()J
 	public final fun component3 ()Lio/github/novr/kawarimi/core/HttpMethod;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()I
-	public final fun copy (Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;I)Lio/github/novr/kawarimi/okhttp/MatchEvent;
-	public static synthetic fun copy$default (Lio/github/novr/kawarimi/okhttp/MatchEvent;Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;IILjava/lang/Object;)Lio/github/novr/kawarimi/okhttp/MatchEvent;
+	public final fun component6 ()Lio/github/novr/kawarimi/core/MockFailureMode;
+	public final fun copy (Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;ILio/github/novr/kawarimi/core/MockFailureMode;)Lio/github/novr/kawarimi/okhttp/MatchEvent;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/okhttp/MatchEvent;Ljava/lang/String;JLio/github/novr/kawarimi/core/HttpMethod;Ljava/lang/String;ILio/github/novr/kawarimi/core/MockFailureMode;ILjava/lang/Object;)Lio/github/novr/kawarimi/okhttp/MatchEvent;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEncodedPath ()Ljava/lang/String;
+	public final fun getFailureMode ()Lio/github/novr/kawarimi/core/MockFailureMode;
 	public final fun getMethod ()Lio/github/novr/kawarimi/core/HttpMethod;
 	public final fun getRuleId ()Ljava/lang/String;
 	public final fun getSnapshotVersion ()J

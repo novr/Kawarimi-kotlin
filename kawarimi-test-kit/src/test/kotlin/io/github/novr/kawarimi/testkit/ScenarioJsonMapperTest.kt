@@ -1,6 +1,7 @@
 package io.github.novr.kawarimi.testkit
 
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.testkit.internal.RuleDto
 import io.github.novr.kawarimi.testkit.internal.ScenarioJsonMapper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,6 +32,7 @@ class ScenarioJsonMapperTest {
                                 isEnabled = false,
                                 priority = 2,
                                 delayMs = 10,
+                                failureMode = "hang",
                             ),
                         ),
                 ),
@@ -41,6 +43,7 @@ class ScenarioJsonMapperTest {
         assertEquals(201, rule.response.statusCode)
         assertEquals("b", rule.response.headers["X-Resp"])
         assertEquals(10, rule.response.delayMillis)
+        assertEquals(MockFailureMode.HANG, rule.response.failureMode)
         assertTrue(!rule.enabled)
     }
 }
