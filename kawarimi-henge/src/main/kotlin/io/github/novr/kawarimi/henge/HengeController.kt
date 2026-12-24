@@ -107,6 +107,8 @@ public class HengeController(
             contentType = contentType,
             headers = headers,
             delayMillis = previous?.delayMillis ?: delayMillis,
+            // Not carried over: a hang would mask the newly selected response, and the UI cannot clear it.
+            failureMode = failureMode,
         )
 }
 
