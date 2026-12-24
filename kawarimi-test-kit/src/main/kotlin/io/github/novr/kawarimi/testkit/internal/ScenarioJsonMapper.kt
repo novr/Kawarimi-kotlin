@@ -1,6 +1,7 @@
 package io.github.novr.kawarimi.testkit.internal
 
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.OverrideRule
 import io.github.novr.kawarimi.core.PathMatcher
 import io.github.novr.kawarimi.core.RequestMatcher
@@ -59,11 +60,19 @@ internal object ScenarioJsonMapper {
                     contentType = dto.contentType,
                     headers = dto.responseHeaders,
                     delayMillis = dto.delayMs,
+                    failureMode = dto.failureMode?.let(::toFailureMode),
                 ),
             enabled = dto.isEnabled,
             priority = dto.priority,
         )
     }
+
+    private fun toFailureMode(value: String): MockFailureMode =
+        when (value) {
+            "hang" -> MockFailureMode.HANG
+            "connectionClose" -> MockFailureMode.CONNECTION_CLOSE
+            else -> throw IllegalArgumentException("Unknown failureMode: $value")
+        }
 
     private fun requireId(name: String, id: String?, alias: String, aliasId: String?): String {
         require(id == null || aliasId == null || id == aliasId) { "$name and $alias differ: $id, $aliasId" }

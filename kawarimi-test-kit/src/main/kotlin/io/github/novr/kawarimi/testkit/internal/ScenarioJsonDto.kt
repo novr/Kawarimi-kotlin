@@ -28,6 +28,7 @@ internal data class RuleDto(
     @SerialName("isEnabled") val isEnabled: Boolean = true,
     val priority: Int = 0,
     @SerialName("delayMs") val delayMs: Long = 0,
+    val failureMode: String? = null,
 )
 
 @Serializable
