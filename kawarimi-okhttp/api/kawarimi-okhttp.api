@@ -38,8 +38,8 @@ public final class io/github/novr/kawarimi/okhttp/KawarimiInstallationKt {
 }
 
 public final class io/github/novr/kawarimi/okhttp/KawarimiInterceptor : okhttp3/Interceptor {
-	public fun <init> (Lio/github/novr/kawarimi/core/RuleStore;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lio/github/novr/kawarimi/okhttp/KawarimiUnmatchedBehavior;)V
-	public synthetic fun <init> (Lio/github/novr/kawarimi/core/RuleStore;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lio/github/novr/kawarimi/okhttp/KawarimiUnmatchedBehavior;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/novr/kawarimi/core/RuleStore;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lio/github/novr/kawarimi/okhttp/KawarimiUnmatchedBehavior;Lio/github/novr/kawarimi/core/KawarimiRequestHistoryStore;)V
+	public synthetic fun <init> (Lio/github/novr/kawarimi/core/RuleStore;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lio/github/novr/kawarimi/okhttp/KawarimiUnmatchedBehavior;Lio/github/novr/kawarimi/core/KawarimiRequestHistoryStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
 	public final fun on (Lio/github/novr/kawarimi/core/RequestMatcher;Lkotlin/jvm/functions/Function1;)Lio/github/novr/kawarimi/okhttp/KawarimiInterceptor;
 	public final fun resetAllScenarios ()V
