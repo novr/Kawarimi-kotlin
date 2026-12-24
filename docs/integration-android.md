@@ -147,6 +147,23 @@ Limitations aligned with KawarimiServer:
 3. Call an API whose host is listed in `hosts`; confirm traffic hits the server (logs or Henge on macOS).
 4. Exercise a scenario that returns `X-Next-Kawarimi-Id` and send a follow-up request; confirm the client sends `X-Kawarimi-Id` without extra app code.
 
+## Simulating network failures
+
+Set `failureMode` on a stub, or on a generated builder, to fail the call instead of answering it:
+
+```kotlin
+store.upsertRule(KawarimiSpec.listItems(failureMode = MockFailureMode.CONNECTION_CLOSE))
+```
+
+| `MockFailureMode` | Scenario JSON | Behavior |
+|---|---|---|
+| `HANG` | `"failureMode": "hang"` | Never responds. Ends when the call is canceled, `callTimeout` expires or the thread is interrupted |
+| `CONNECTION_CLOSE` | `"failureMode": "connectionClose"` | Throws `IOException` immediately |
+
+- Names and precedence follow upstream Kawarimi: `failureMode` wins over `delayMillis`, and `statusCode` is still required.
+- `readTimeout` does not end a hang, and OkHttp's `callTimeout` is off by default. Set `callTimeout` or cancel the call; otherwise a hang never ends.
+- `onMatched` runs just before the failure starts, with `MatchEvent.failureMode` set. `MatchEvent.statusCode` is then the configured status, not one the client received.
+
 ## In-app admin UI (`kawarimi-henge`)
 
 ```kotlin
@@ -174,6 +191,8 @@ onDismiss = { viewModel.refresh() }, // once, when the dialog closes
 Both run on the main thread, so start network calls asynchronously. `onRulesChanged` is not throttled and does not report changes made to the store outside the dialog. `onDismiss` runs even if nothing changed, but is not guaranteed when the `Activity` is destroyed (for example, on rotation) while the dialog is open.
 
 The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, and selects response examples. It does not edit JSON bodies or talk to KawarimiServer.
+
+The UI does not show or edit `failureMode`. Switching a mock off and on keeps it; selecting another response clears it.
 
 To find an operation, type part of its method, path or `operationId`. Matching ignores case and, as in upstream Kawarimi, compares the whole text with each field separately, so search for `/v1/items` or `get` rather than `GET /v1/items`. Rows do not show the `operationId`. "Other rules" are searched by method, path and rule id. **Reset** keeps the search text.
 
@@ -250,6 +269,6 @@ Pass `basePath` when the OpenAPI `servers` have different base paths.
 
 - Synthetic responses bypass OkHttp internals: no `Authenticator`, redirects, cookies, cache or gzip.
 - Interceptors placed after Kawarimi do not run on a match.
-- A delayed rule blocks its thread and, with `enqueue`, a `Dispatcher` slot. `callTimeout` applies, `readTimeout` does not.
+- A delayed or hanging rule blocks its thread and, with `enqueue`, a `Dispatcher` slot. `callTimeout` applies, `readTimeout` does not.
 - Scenario JSON is JVM only; on a device, define rules in Kotlin.
 - OpenAPI path items with `$ref`, their own `servers` or TRACE are not verified and are reported as warnings.
