@@ -1,6 +1,7 @@
 package io.github.novr.kawarimi.henge
 
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.KawarimiScenario
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -40,6 +41,14 @@ class HengeFilterTest {
     fun matchesTheTrimmedQueryWithinASingleField() {
         assertEquals(listOf("listItems", "createItem"), search("  /v1/items\n"))
         assertEquals(emptyList<String>(), search("GET /v1/items"))
+    }
+
+    @Test
+    fun searchesScenariosByIdAndDescription() {
+        val scenario = KawarimiScenario("items-flow", "start", emptyList(), description = "Empty, then an error")
+        val state = HengeScenarioState(scenario, emptyList(), targetCount = 0, enabledTargetCount = 0)
+
+        assertEquals(listOf(true, true, false), listOf("ITEMS", " an error ", "pets").map { HengeFilter(it).matches(state) })
     }
 
     private fun search(query: String): List<String> {
