@@ -15,6 +15,7 @@ import io.github.novr.kawarimi.core.ResponseOption
 internal class HengeDialog(
     private val activity: Activity,
     private val controller: HengeController,
+    private val onDismiss: (() -> Unit)? = null,
 ) {
     fun show() {
         val root = ScrollView(activity)
@@ -39,6 +40,7 @@ internal class HengeDialog(
                 render(column)
             }
         }
+        onDismiss?.let { callback -> dialog.setOnDismissListener { callback() } }
         dialog.show()
     }
 
@@ -92,7 +94,9 @@ internal class HengeDialog(
                     Spinner(activity).apply {
                         adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, labels)
                         val index = state.selectedOption?.let { selected -> state.options.indexOf(selected).coerceAtLeast(0) } ?: 0
-                        var programmatic = true
+                        // Spinner posts its initial selection after layout, so compare positions instead of
+                        // relying on a flag cleared right after setSelection.
+                        var currentPosition = index
                         onItemSelectedListener =
                             object : android.widget.AdapterView.OnItemSelectedListener {
                                 override fun onItemSelected(
@@ -101,14 +105,14 @@ internal class HengeDialog(
                                     position: Int,
                                     id: Long,
                                 ) {
-                                    if (programmatic) return
+                                    if (position == currentPosition) return
+                                    currentPosition = position
                                     controller.selectOption(state.operationId, state.options[position])
                                 }
 
                                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
                             }
                         setSelection(index, false)
-                        programmatic = false
                     }
                 addView(spinner)
             }

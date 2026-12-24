@@ -164,6 +164,15 @@ KawarimiHenge.show(
 )
 ```
 
+To refresh app screens after a change, pass either optional callback to `show`:
+
+```kotlin
+onRulesChanged = { viewModel.refresh() }, // after every change made in the dialog
+onDismiss = { viewModel.refresh() }, // once, when the dialog closes
+```
+
+Both run on the main thread, so start network calls asynchronously. `onRulesChanged` is not throttled and does not report changes made to the store outside the dialog. `onDismiss` runs even if nothing changed, but is not guaranteed when the `Activity` is destroyed (for example, on rotation) while the dialog is open.
+
 The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, and selects response examples. It does not edit JSON bodies or talk to KawarimiServer.
 
 ### Rule store and reset

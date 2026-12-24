@@ -11,6 +11,7 @@ import io.github.novr.kawarimi.core.ResponseOption
 import io.github.novr.kawarimi.core.StubResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -59,4 +60,59 @@ class HengeControllerTest {
         controller.reset()
         assertEquals("""{"message":"base"}""", String(store.currentSnapshot().rules.single().response.bodyBytes()))
     }
+
+    @Test
+    fun notifiesOnceAfterEachWrite() {
+        val extra =
+            OverrideRule(
+                "extra",
+                RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/extra")),
+                StubResponse(204),
+            )
+        val store = AtomicRuleStore(listOf(extra))
+        val notifiedVersions = mutableListOf<Long>()
+        val controller = notifyingController(store, listOf(extra)) { notifiedVersions += store.currentSnapshot().version }
+
+        controller.setEnabled("getGreeting", true)
+        controller.setEnabled("getGreeting", false)
+        controller.selectOption("getGreeting", options[1])
+        controller.setExtraEnabled("extra", false)
+        controller.reset()
+
+        assertEquals(listOf(2L, 3L, 4L, 5L, 6L), notifiedVersions)
+        assertEquals(listOf(extra), store.currentSnapshot().rules)
+    }
+
+    @Test
+    fun doesNotNotifyWithoutAWrite() {
+        var notifications = 0
+        val controller = notifyingController(AtomicRuleStore()) { notifications++ }
+
+        controller.setEnabled("getGreeting", false)
+        controller.setEnabled("unknown", true)
+        controller.setExtraEnabled("unknown", true)
+
+        assertEquals(0, notifications)
+    }
+
+    @Test
+    fun doesNotNotifyWhenAWriteFails() {
+        val duplicate =
+            OverrideRule(
+                "duplicate",
+                RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/greet")),
+                StubResponse(200),
+            )
+        var notifications = 0
+        val controller = notifyingController(AtomicRuleStore(), listOf(duplicate, duplicate)) { notifications++ }
+
+        assertThrows(IllegalArgumentException::class.java) { controller.reset() }
+        assertEquals(0, notifications)
+    }
+
+    private fun notifyingController(
+        store: AtomicRuleStore,
+        resetRules: List<OverrideRule> = emptyList(),
+        onChanged: () -> Unit,
+    ) = HengeController(NotifyingRuleStore(store, onChanged), listOf(mock), resetRules)
 }
