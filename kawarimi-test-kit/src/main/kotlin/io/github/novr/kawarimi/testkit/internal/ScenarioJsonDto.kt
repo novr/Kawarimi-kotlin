@@ -29,6 +29,7 @@ internal data class RuleDto(
     val priority: Int = 0,
     @SerialName("delayMs") val delayMs: Long = 0,
     val failureMode: String? = null,
+    val exampleId: String? = null,
 )
 
 @Serializable

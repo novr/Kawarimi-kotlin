@@ -33,6 +33,7 @@ class ScenarioJsonMapperTest {
                                 priority = 2,
                                 delayMs = 10,
                                 failureMode = "hang",
+                                exampleId = "empty",
                             ),
                         ),
                 ),
@@ -44,6 +45,7 @@ class ScenarioJsonMapperTest {
         assertEquals("b", rule.response.headers["X-Resp"])
         assertEquals(10, rule.response.delayMillis)
         assertEquals(MockFailureMode.HANG, rule.response.failureMode)
+        assertEquals("empty", rule.exampleId)
         assertTrue(!rule.enabled)
     }
 }
