@@ -71,7 +71,7 @@ KawarimiSpec.operations                                                         
 - Response selection: `statusCode` picks the declared response by exact status, then range (`4XX`), then `default`; if none is declared, the body is empty. `example` is looked up only in that response, and an unknown name throws `IllegalArgumentException`. 204, 205 and 304 never get a body from the document.
 - Host matching: `host` defaults to `null` (any host). Set it when an `OkHttpClient` is shared across multiple APIs. Use the bare host name, without scheme, port or path; anything else is rejected as `INVALID_HOST`.
 - Rule ids: `operationId`, or `operationId@host` when `host` is set. `upsertRule` replaces by id, so after `defaultRules(host = "api.example.com")` pass the same `host` to override a default. Without it the rule is added separately and the host-specific default still wins. Pass `id` to keep several rules for one operation.
-- Matching order: higher `priority` first, then rules with a `host`, then more specific path (`Exact` > `Template` > `Prefix`), then registration order.
+- Matching order: higher `priority` first, then rules with a `host`, then more specific path (`Exact` > `Template` > `Prefix`), then registration order. A request can narrow the candidates first; see [Selecting an example per request](#selecting-an-example-per-request).
 - Body: `examples`, then `example`, then a value synthesized from `schema`.
 - The build logs a `kawarimi:` warning for whatever cannot be expanded: external `$ref`, own `servers`, TRACE, path segments such as `{name}.json`, a non-JSON body without an example, or a schema that expands to more than 5,000 values.
 
@@ -146,6 +146,27 @@ Limitations aligned with KawarimiServer:
 2. Point the debug app at the sidecar (`installKawarimiServer`, emulator `10.0.2.2` or `adb reverse` on device).
 3. Call an API whose host is listed in `hosts`; confirm traffic hits the server (logs or Henge on macOS).
 4. Exercise a scenario that returns `X-Next-Kawarimi-Id` and send a follow-up request; confirm the client sends `X-Kawarimi-Id` without extra app code.
+
+## Selecting an example per request
+
+When several enabled rules match a request, send `X-Kawarimi-Example-Id` to choose one by its `exampleId`. Generated builders set `exampleId` from `example`. Pass `id` as well, otherwise the rule replaces the default one:
+
+```kotlin
+val store = AtomicRuleStore(KawarimiSpec.defaultRules())
+store.upsertRule(KawarimiSpec.listItems(example = "empty", id = "listItems-empty"))
+
+Request.Builder()
+    .url("https://api.example.com/v1/items")
+    .header(KawarimiHeaders.EXAMPLE_ID, "empty") // without it, the default rule answers
+    .build()
+```
+
+- As in upstream Kawarimi, the header is applied before the matching order, so a matching `exampleId` wins even over a rule with a higher `priority` or a more specific path.
+- Values are case-sensitive and surrounding whitespace is ignored. A blank header does nothing, and if no candidate has the requested `exampleId`, the header is ignored.
+- `__default` selects rules without an `exampleId`, including those from `defaultRules()`. Do not use it as an example name in the document.
+- For a hand-written rule, set `OverrideRule.exampleId`, or `"exampleId"` in scenario JSON.
+- OkHttp rejects non-ASCII header values, so examples with such names need a rule with an ASCII `exampleId`.
+- `KawarimiInterceptor` removes this header from requests it does not answer, so with the order above KawarimiServer does not receive it. With `KawarimiServerInterceptor` alone, it does.
 
 ## Simulating network failures
 
