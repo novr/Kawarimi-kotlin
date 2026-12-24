@@ -194,6 +194,7 @@ internal object SpecCodeGenerator {
             |                ),
             |            enabled = enabled,
             |            priority = priority,
+            |            exampleId = example,
             |        )
             |    }
             """.trimMargin(),

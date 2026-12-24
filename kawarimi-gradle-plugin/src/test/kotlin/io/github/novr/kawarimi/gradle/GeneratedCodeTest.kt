@@ -256,6 +256,11 @@ class GeneratedCodeTest {
                         true
                     }
                 println("threw|" + threw)
+                println("exampleId|" + defaultRule.exampleId + "|" + emptyExample.exampleId)
+                val examples = AtomicRuleStore(KawarimiSpec.defaultRules())
+                examples.upsertRule(KawarimiSpec.listItems(example = "empty", id = "listItems-empty"))
+                val narrowed = KawarimiRequest(HttpMethod.GET, "/api/items", headers = mapOf("X-Kawarimi-Example-Id" to listOf("empty")))
+                println("narrowed|" + examples.match(narrowed)?.rule?.id + "|" + examples.match(KawarimiRequest(HttpMethod.GET, "/api/items"))?.rule?.id)
                 println("failure|" + defaultRule.response.failureMode + "|" + KawarimiSpec.listItems(failureMode = MockFailureMode.HANG).response.failureMode)
             }
             """.trimIndent(),
@@ -270,6 +275,8 @@ class GeneratedCodeTest {
         assertTrue("hostB|404" in lines, lines.joinToString("\n"))
         assertTrue("hostCount|2" in lines, lines.joinToString("\n"))
         assertTrue("threw|true" in lines, lines.joinToString("\n"))
+        assertTrue("exampleId|null|empty" in lines, lines.joinToString("\n"))
+        assertTrue("narrowed|listItems-empty|listItems" in lines, lines.joinToString("\n"))
         assertTrue("failure|null|HANG" in lines, lines.joinToString("\n"))
     }
 
