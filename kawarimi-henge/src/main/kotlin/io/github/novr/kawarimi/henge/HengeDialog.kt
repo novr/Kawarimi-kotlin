@@ -3,8 +3,14 @@ package io.github.novr.kawarimi.henge
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Typeface
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -17,16 +23,42 @@ internal class HengeDialog(
     private val controller: HengeController,
     private val onDismiss: (() -> Unit)? = null,
 ) {
+    private val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val listScroll = ScrollView(activity).apply { addView(list) }
+    private val searchField =
+        EditText(activity).apply {
+            hint = "Search endpoints or methods"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        }
+    private val applySearch =
+        Runnable {
+            render()
+            listScroll.scrollTo(0, 0)
+        }
+
     fun show() {
-        val root = ScrollView(activity)
-        val column =
+        val root =
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 val pad = (16 * activity.resources.displayMetrics.density).toInt()
                 setPadding(pad, pad, pad, pad)
+                addView(searchField)
+                addView(listScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             }
-        root.addView(column)
-        render(column)
+        searchField.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
+                override fun afterTextChanged(s: Editable?) {
+                    searchField.removeCallbacks(applySearch)
+                    searchField.postDelayed(applySearch, SEARCH_DELAY_MILLIS)
+                }
+            },
+        )
+        render()
         val dialog =
             AlertDialog.Builder(activity)
                 .setTitle("Kawarimi")
@@ -34,23 +66,30 @@ internal class HengeDialog(
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("Reset", null)
                 .create()
+        // The search field takes initial focus, which could otherwise open the keyboard over the list.
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 controller.reset()
-                render(column)
+                render()
             }
         }
         onDismiss?.let { callback -> dialog.setOnDismissListener { callback() } }
         dialog.show()
     }
 
-    private fun render(column: LinearLayout) {
-        column.removeAllViews()
-        controller.operations().forEach { state -> column.addView(operationRow(state)) }
-        val extras = controller.extraRules()
+    private fun render() {
+        val filter = HengeFilter(searchField.text.toString())
+        val operations = controller.operations().filter(filter::matches)
+        val extras = controller.extraRules().filter(filter::matches)
+        list.removeAllViews()
+        operations.forEach { state -> list.addView(operationRow(state)) }
         if (extras.isNotEmpty()) {
-            column.addView(sectionTitle("Other rules"))
-            extras.forEach { extra -> column.addView(extraRow(extra)) }
+            list.addView(sectionTitle("Other rules"))
+            extras.forEach { extra -> list.addView(extraRow(extra)) }
+        }
+        if (operations.isEmpty() && extras.isEmpty()) {
+            list.addView(TextView(activity).apply { text = "No matches" })
         }
     }
 
@@ -142,4 +181,8 @@ internal class HengeDialog(
             option.example?.let { append(" / ").append(it) }
             if (option.responseKey != option.statusCode.toString()) append(" (").append(option.responseKey).append(")")
         }
+
+    private companion object {
+        const val SEARCH_DELAY_MILLIS = 150L
+    }
 }
