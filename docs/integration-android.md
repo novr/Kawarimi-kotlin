@@ -288,6 +288,38 @@ store.upsertRule(KawarimiSpec.listItems(failureMode = MockFailureMode.CONNECTION
 - `readTimeout` does not end a hang, and OkHttp's `callTimeout` is off by default. Set `callTimeout` or cancel the call; otherwise a hang never ends.
 - `onMatched` runs just before the failure starts, with `MatchEvent.failureMode` set. `MatchEvent.statusCode` is then the configured status, not one the client received.
 
+## Recording requests
+
+Pass a `KawarimiRequestHistoryStore` to record the requests that reach the interceptor, for example to check in a test what the app sent:
+
+```kotlin
+val history = KawarimiRequestHistoryStore() // keeps the latest 500 requests
+val interceptor = KawarimiInterceptor(store, historyStore = history)
+
+// ... run the code under test ...
+
+val created = history.requests(path = "/v1/items", method = "POST").single()
+assertEquals("""{"name":"apple"}""", created.body)
+history.clear() // for example between tests
+```
+
+| Answered by | `action` | `matchedRuleId` | `responseStatusCode` |
+|---|---|---|---|
+| Scenario or rule | `MOCK` | The rule | The stub's; null with `failureMode` |
+| Handler | `MOCK` | null | The stub's; null with `failureMode` or if the handler fails |
+| Nothing, with `PASSTHROUGH` | `PASSTHROUGH` | null | The received one; null if the call fails |
+| Nothing, with `FAIL` | `UNMATCHED` | null | null |
+
+- `requests` combines its filters `ruleId`, `path` and `method`. `path` is the exact encoded path, not a template.
+- Mocks are recorded before their delay or failure, other requests when they end. Sort by `timestampMillis` for the order in which they were received.
+- `authorization`, `proxy-authorization`, `cookie` and `set-cookie` headers are stored as `[redacted]`. **Other headers, query items and bodies are stored as they are**, so do not log or upload the history if they can contain secrets.
+- Headers added after this interceptor are not recorded. These include cookies from OkHttp's `CookieJar` and the `Content-Type` of a `RequestBody`.
+- `body` is UTF-8 text of up to 1 MiB, and null for binary and duplex bodies. When a request is passed on, only the bytes actually sent are recorded.
+- If a handler reads a one-shot body, that body can no longer be recorded, so `body` is null.
+- To observe a request that is passed on, its body is wrapped. A later interceptor that checks the type, such as `body is FormBody`, no longer recognizes it, and `response.request.body` is the wrapper too. Place that interceptor before Kawarimi, or do not set `historyStore`.
+- The history is in memory only. If the app sends many large bodies, lower `maxEntries`.
+- `__kawarimi` admin requests are not recorded. Resetting rules or scenarios does not clear the history.
+
 ## In-app admin UI (`kawarimi-henge`)
 
 ```kotlin
