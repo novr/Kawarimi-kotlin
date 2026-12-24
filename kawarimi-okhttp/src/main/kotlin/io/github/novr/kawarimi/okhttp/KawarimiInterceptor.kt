@@ -1,5 +1,6 @@
 package io.github.novr.kawarimi.okhttp
 
+import io.github.novr.kawarimi.core.AtomicRuleStore
 import io.github.novr.kawarimi.core.HttpMethod
 import io.github.novr.kawarimi.core.KawarimiRequest
 import io.github.novr.kawarimi.core.KawarimiScenario
@@ -7,7 +8,12 @@ import io.github.novr.kawarimi.core.KawarimiScenarioResolution
 import io.github.novr.kawarimi.core.KawarimiScenarioResolver
 import io.github.novr.kawarimi.core.KawarimiScenarioTokens
 import io.github.novr.kawarimi.core.MockFailureMode
+import io.github.novr.kawarimi.core.OverrideRule
+import io.github.novr.kawarimi.core.RequestMatcher
 import io.github.novr.kawarimi.core.RuleStore
+import io.github.novr.kawarimi.core.RuleValidator
+import io.github.novr.kawarimi.core.Severity
+import io.github.novr.kawarimi.core.StubResponse
 import io.github.novr.kawarimi.okhttp.internal.SyntheticResponseFactory
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -17,22 +23,73 @@ import okhttp3.Request
 import okhttp3.Response
 
 /**
- * Answers requests from the rules in [store] and passes the others on.
- *
- * @param scenarios flows resolved before the ordinary rules. When not empty, scenario request headers are removed
- * from requests that are passed on.
- * @param scenarioIdProvider selects the scenario of a request without a valid `X-Kawarimi-Scenario-Id` header.
- * Return null for requests outside the flow: a request that its scenario does not answer restarts that scenario.
+ * Answers requests from scenarios, then the enabled rules in [store], then the handlers added with [on].
+ * The remaining requests are passed on or fail, depending on [KawarimiUnmatchedBehavior].
  */
-public class KawarimiInterceptor(
+public class KawarimiInterceptor private constructor(
     private val store: RuleStore,
-    private val onMatched: ((MatchEvent) -> Unit)? = null,
-    private val onHookError: ((Exception) -> Unit)? = null,
-    scenarios: List<KawarimiScenario> = emptyList(),
-    private val scenarioIdProvider: ((Request) -> String?)? = null,
+    private val onMatched: ((MatchEvent) -> Unit)?,
+    private val onHookError: ((Exception) -> Unit)?,
+    private val scenarios: List<KawarimiScenario>,
+    private val scenarioIdProvider: ((Request) -> String?)?,
+    private val unmatched: KawarimiUnmatchedBehavior,
+    private val scenarioState: KawarimiScenarioClientState,
+    private val handlers: Map<RequestMatcher, (Request) -> StubResponse>,
 ) : Interceptor {
-    private val scenarios: List<KawarimiScenario> = scenarios.toList()
-    private val scenarioState = KawarimiScenarioClientState()
+    // Handlers are selected by the same matching order as rules.
+    private val handlerStore =
+        AtomicRuleStore(
+            handlers.keys.mapIndexed { index, matcher -> OverrideRule("handler-$index", matcher, StubResponse.empty()) },
+        )
+
+    /**
+     * @param scenarios flows resolved before the ordinary rules. When not empty, scenario request headers are removed
+     * from requests that are passed on.
+     * @param scenarioIdProvider selects the scenario of a request without a valid `X-Kawarimi-Scenario-Id` header.
+     * Return null for requests outside the flow: a request that its scenario does not answer restarts that scenario.
+     * @param unmatched applies to requests that no scenario, rule or handler answers.
+     */
+    public constructor(
+        store: RuleStore,
+        onMatched: ((MatchEvent) -> Unit)? = null,
+        onHookError: ((Exception) -> Unit)? = null,
+        scenarios: List<KawarimiScenario> = emptyList(),
+        scenarioIdProvider: ((Request) -> String?)? = null,
+        unmatched: KawarimiUnmatchedBehavior = KawarimiUnmatchedBehavior.PASSTHROUGH,
+    ) : this(
+        store = store,
+        onMatched = onMatched,
+        onHookError = onHookError,
+        scenarios = scenarios.toList(),
+        scenarioIdProvider = scenarioIdProvider,
+        unmatched = unmatched,
+        scenarioState = KawarimiScenarioClientState(),
+        handlers = emptyMap(),
+    )
+
+    /**
+     * Returns a new interceptor that answers requests matching [matcher] with [handler] when no scenario or enabled
+     * rule does. This interceptor is unchanged; both share the rule store and the scenario progress.
+     *
+     * A handler registered again for an equal [matcher] replaces the previous one. Exceptions from [handler] are not
+     * caught, so throw an [IOException] to simulate a network error. `onMatched` is not called for handlers.
+     *
+     * @throws IllegalArgumentException if [matcher] has an invalid path or host.
+     */
+    public fun on(
+        matcher: RequestMatcher,
+        handler: (Request) -> StubResponse,
+    ): KawarimiInterceptor =
+        KawarimiInterceptor(
+            store = store,
+            onMatched = onMatched,
+            onHookError = onHookError,
+            scenarios = scenarios,
+            scenarioIdProvider = scenarioIdProvider,
+            unmatched = unmatched,
+            scenarioState = scenarioState,
+            handlers = handlers + (matcher to handler),
+        )
 
     /** Makes the next request of [scenarioId] start from its initial step. */
     public fun resetScenario(scenarioId: String) {
@@ -46,9 +103,9 @@ public class KawarimiInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.header("Upgrade")?.equals("websocket", ignoreCase = true) == true) {
-            return proceedUnmatched(chain, request)
+            return handleUnmatched(chain, request)
         }
-        val method = HttpMethod.parseOrNull(request.method) ?: return proceedUnmatched(chain, request)
+        val method = HttpMethod.parseOrNull(request.method) ?: return handleUnmatched(chain, request)
 
         val kawarimiRequest =
             KawarimiRequest(
@@ -69,21 +126,40 @@ public class KawarimiInterceptor(
         val scenarioId = scenarioIdOf(request)
         val step = scenarioId?.let { resolveStep(it, request, kawarimiRequest) }
         val match = step?.match ?: store.match(kawarimiRequest)
-        if (match == null) {
-            val response = proceedUnmatched(chain, request)
-            scenarioId?.let { scenarioState.reset(it) }
-            return response
+        if (match != null) {
+            val stub = match.rule.response
+            val event =
+                MatchEvent(
+                    ruleId = match.rule.id,
+                    snapshotVersion = match.snapshotVersion,
+                    method = method,
+                    encodedPath = kawarimiRequest.encodedPath,
+                    statusCode = stub.statusCode,
+                    failureMode = stub.failureMode,
+                )
+            return respond(chain, stub, "rule ${match.rule.id}", scenarioId, step?.nextKawarimiId, event)
         }
-        val stub = match.rule.response
-        val event =
-            MatchEvent(
-                ruleId = match.rule.id,
-                snapshotVersion = match.snapshotVersion,
-                method = method,
-                encodedPath = kawarimiRequest.encodedPath,
-                statusCode = stub.statusCode,
-                failureMode = stub.failureMode,
-            )
+        val handled = handlerStore.match(kawarimiRequest)?.rule
+        if (handled != null) {
+            val source = "handler for $method ${kawarimiRequest.encodedPath}"
+            val stub = handlers.getValue(handled.matcher).invoke(request)
+            requireValid(handled.copy(response = stub), source)
+            val next = stub.headers.entries.firstOrNull { it.key.equals(KawarimiScenarioHeaders.NEXT_KAWARIMI_ID, true) }
+            return respond(chain, stub, source, scenarioId, KawarimiScenarioTokens.normalize(next?.value), event = null)
+        }
+        val response = handleUnmatched(chain, request)
+        scenarioId?.let { scenarioState.reset(it) }
+        return response
+    }
+
+    private fun respond(
+        chain: Interceptor.Chain,
+        stub: StubResponse,
+        source: String,
+        scenarioId: String?,
+        nextKawarimiId: String?,
+        event: MatchEvent?,
+    ): Response {
         when (stub.failureMode) {
             MockFailureMode.HANG -> {
                 dispatchMatched(event)
@@ -91,7 +167,7 @@ public class KawarimiInterceptor(
             }
             MockFailureMode.CONNECTION_CLOSE -> {
                 dispatchMatched(event)
-                throw IOException("Connection closed by Kawarimi rule ${match.rule.id}")
+                throw IOException("Connection closed by Kawarimi $source")
             }
             null -> Unit
         }
@@ -99,10 +175,17 @@ public class KawarimiInterceptor(
             waitWithCancellation(chain, stub.delayMillis)
         }
 
-        val response = SyntheticResponseFactory.create(request, stub, step?.nextKawarimiId)
-        scenarioId?.let { recordStep(it, step?.nextKawarimiId) }
+        val response = SyntheticResponseFactory.create(chain.request(), stub, nextKawarimiId)
+        scenarioId?.let { recordStep(it, nextKawarimiId) }
         dispatchMatched(event)
         return response
+    }
+
+    private fun requireValid(rule: OverrideRule, source: String) {
+        val errors = RuleValidator.validate(listOf(rule)).filter { it.severity == Severity.ERROR }
+        require(errors.isEmpty()) {
+            "Invalid response from Kawarimi $source: " + errors.joinToString("; ") { "${it.code}: ${it.message}" }
+        }
     }
 
     private fun scenarioIdOf(request: Request): String? {
@@ -130,6 +213,13 @@ public class KawarimiInterceptor(
             scenarioState.setKawarimiId(nextKawarimiId, scenarioId)
         }
     }
+
+    private fun handleUnmatched(chain: Interceptor.Chain, request: Request): Response =
+        when (unmatched) {
+            KawarimiUnmatchedBehavior.PASSTHROUGH -> proceedUnmatched(chain, request)
+            KawarimiUnmatchedBehavior.FAIL ->
+                throw KawarimiNoStubException(request.method, request.url.host, request.url.encodedPath)
+        }
 
     // Without local scenarios, scenario headers are kept because KawarimiServerInterceptor reads them further down.
     private fun proceedUnmatched(chain: Interceptor.Chain, request: Request): Response {
@@ -160,8 +250,8 @@ public class KawarimiInterceptor(
         }
     }
 
-    private fun dispatchMatched(event: MatchEvent) {
-        if (onMatched == null) return
+    private fun dispatchMatched(event: MatchEvent?) {
+        if (onMatched == null || event == null) return
         try {
             onMatched.invoke(event)
         } catch (e: Exception) {
