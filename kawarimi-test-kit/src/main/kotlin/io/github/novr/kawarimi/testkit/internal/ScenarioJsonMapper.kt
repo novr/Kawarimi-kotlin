@@ -1,6 +1,8 @@
 package io.github.novr.kawarimi.testkit.internal
 
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.KawarimiScenario
+import io.github.novr.kawarimi.core.KawarimiScenarioCase
 import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.OverrideRule
 import io.github.novr.kawarimi.core.PathMatcher
@@ -16,14 +18,39 @@ internal object ScenarioJsonMapper {
         readBodyFile: (String) -> ByteArray = { throw IllegalArgumentException("bodyFile is not available: $it") },
     ): ScenarioDocument {
         val rules = dto.rules.map { toRule(it, readBodyFile) }
-        val scenarios =
-            dto.scenarios.map { scenario ->
-                ScenarioDefinition(
-                    id = requireId("id", scenario.id, "scenarioId", scenario.scenarioId),
-                    ruleIds = scenario.ruleIds,
-                )
+        val rulesById = rules.associateBy { it.id }
+        return ScenarioDocument(rules = rules, scenarios = dto.scenarios.map { toScenario(it, rulesById) })
+    }
+
+    private fun toScenario(dto: ScenarioDto, rulesById: Map<String, OverrideRule>): ScenarioDefinition {
+        val id = requireId("id", dto.id, "scenarioId", dto.scenarioId)
+        require((dto.ruleIds == null) != (dto.cases == null)) { "Scenario $id needs either ruleIds or cases" }
+        if (dto.cases == null) {
+            require(dto.initial == null && dto.description == null) { "Scenario $id sets initial or description without cases" }
+            return ScenarioDefinition(id = id, ruleIds = dto.ruleIds.orEmpty())
+        }
+        val cases =
+            dto.cases.map { case ->
+                case.endpoint?.let { endpoint -> requireSameEndpoint(id, case, endpoint, rulesById[case.rowId]) }
+                KawarimiScenarioCase(kawarimiId = case.kawarimiId, ruleId = case.rowId, next = case.next)
             }
-        return ScenarioDocument(rules = rules, scenarios = scenarios)
+        val steps =
+            KawarimiScenario(
+                scenarioId = id,
+                initial = requireNotNull(dto.initial) { "Scenario $id has cases but no initial" },
+                cases = cases,
+                description = dto.description,
+            )
+        return ScenarioDefinition(id = id, ruleIds = cases.map { it.ruleId }.distinct(), steps = steps)
+    }
+
+    private fun requireSameEndpoint(scenarioId: String, case: CaseDto, endpoint: EndpointDto, rule: OverrideRule?) {
+        // An unknown rowId is left to the verification report.
+        val matcher = rule?.matcher ?: return
+        require(HttpMethod.parseOrNull(endpoint.method) == matcher.method && matcher.path.matches(endpoint.path)) {
+            "Scenario $scenarioId case ${case.kawarimiId}: endpoint ${endpoint.method} ${endpoint.path} " +
+                "does not match rule ${rule.id} (${matcher.method.name} ${matcher.path.describe()})"
+        }
     }
 
     private fun toRule(dto: RuleDto, readBodyFile: (String) -> ByteArray): OverrideRule {

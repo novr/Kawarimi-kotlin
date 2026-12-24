@@ -6,16 +6,6 @@ public object KawarimiScenarioHeaders {
     public const val NEXT_KAWARIMI_ID: String = "X-Next-Kawarimi-Id"
 }
 
-internal object KawarimiScenarioTokens {
-    private val allowed = Regex("""^[A-Za-z0-9._-]+$""")
-
-    fun normalize(raw: String?): String? {
-        val token = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (!allowed.matches(token)) return null
-        return token
-    }
-}
-
 internal class KawarimiScenarioClientState {
     private val lock = Any()
     private val kawarimiIdsByScenarioId = mutableMapOf<String, String>()

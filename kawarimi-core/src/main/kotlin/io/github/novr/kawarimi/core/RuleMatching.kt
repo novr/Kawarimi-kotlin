@@ -37,7 +37,8 @@ internal object RuleMatching {
             is PathMatcher.Prefix -> 1_000_000 + path.encodedPrefix.length
         }
 
-    private fun matchesRule(request: KawarimiRequest, rule: OverrideRule): Boolean {
+    /** Ignores [OverrideRule.enabled]. */
+    fun matchesRule(request: KawarimiRequest, rule: OverrideRule): Boolean {
         val matcher = rule.matcher
         if (matcher.host != null && matcher.host != request.host) {
             return false

@@ -2,6 +2,10 @@ package io.github.novr.kawarimi.okhttp
 
 import io.github.novr.kawarimi.core.HttpMethod
 import io.github.novr.kawarimi.core.KawarimiRequest
+import io.github.novr.kawarimi.core.KawarimiScenario
+import io.github.novr.kawarimi.core.KawarimiScenarioResolution
+import io.github.novr.kawarimi.core.KawarimiScenarioResolver
+import io.github.novr.kawarimi.core.KawarimiScenarioTokens
 import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.RuleStore
 import io.github.novr.kawarimi.okhttp.internal.SyntheticResponseFactory
@@ -12,11 +16,33 @@ import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 
+/**
+ * Answers requests from the rules in [store] and passes the others on.
+ *
+ * @param scenarios flows resolved before the ordinary rules. When not empty, scenario request headers are removed
+ * from requests that are passed on.
+ * @param scenarioIdProvider selects the scenario of a request without a valid `X-Kawarimi-Scenario-Id` header.
+ * Return null for requests outside the flow: a request that its scenario does not answer restarts that scenario.
+ */
 public class KawarimiInterceptor(
     private val store: RuleStore,
     private val onMatched: ((MatchEvent) -> Unit)? = null,
     private val onHookError: ((Exception) -> Unit)? = null,
+    scenarios: List<KawarimiScenario> = emptyList(),
+    private val scenarioIdProvider: ((Request) -> String?)? = null,
 ) : Interceptor {
+    private val scenarios: List<KawarimiScenario> = scenarios.toList()
+    private val scenarioState = KawarimiScenarioClientState()
+
+    /** Makes the next request of [scenarioId] start from its initial step. */
+    public fun resetScenario(scenarioId: String) {
+        scenarioState.reset(scenarioId)
+    }
+
+    public fun resetAllScenarios() {
+        scenarioState.resetAll()
+    }
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (request.header("Upgrade")?.equals("websocket", ignoreCase = true) == true) {
@@ -40,7 +66,14 @@ public class KawarimiInterceptor(
                 host = request.url.host,
             )
 
-        val match = store.match(kawarimiRequest) ?: return proceedUnmatched(chain, request)
+        val scenarioId = scenarioIdOf(request)
+        val step = scenarioId?.let { resolveStep(it, request, kawarimiRequest) }
+        val match = step?.match ?: store.match(kawarimiRequest)
+        if (match == null) {
+            val response = proceedUnmatched(chain, request)
+            scenarioId?.let { scenarioState.reset(it) }
+            return response
+        }
         val stub = match.rule.response
         val event =
             MatchEvent(
@@ -66,15 +99,45 @@ public class KawarimiInterceptor(
             waitWithCancellation(chain, stub.delayMillis)
         }
 
-        val response = SyntheticResponseFactory.create(request, stub)
+        val response = SyntheticResponseFactory.create(request, stub, step?.nextKawarimiId)
+        scenarioId?.let { recordStep(it, step?.nextKawarimiId) }
         dispatchMatched(event)
         return response
     }
 
-    // Scenario headers are kept because KawarimiServerInterceptor reads them further down the chain.
+    private fun scenarioIdOf(request: Request): String? {
+        if (scenarios.isEmpty()) return null
+        return KawarimiScenarioTokens.normalize(request.header(KawarimiScenarioHeaders.SCENARIO_ID))
+            ?: KawarimiScenarioTokens.normalize(scenarioIdProvider?.invoke(request))
+    }
+
+    private fun resolveStep(
+        scenarioId: String,
+        request: Request,
+        kawarimiRequest: KawarimiRequest,
+    ): KawarimiScenarioResolution.Matched? {
+        val kawarimiId =
+            KawarimiScenarioTokens.normalize(request.header(KawarimiScenarioHeaders.KAWARIMI_ID))
+                ?: scenarioState.kawarimiId(scenarioId)
+        return KawarimiScenarioResolver.resolve(scenarios, store.currentSnapshot(), kawarimiRequest, scenarioId, kawarimiId)
+            as? KawarimiScenarioResolution.Matched
+    }
+
+    private fun recordStep(scenarioId: String, nextKawarimiId: String?) {
+        if (nextKawarimiId == null) {
+            scenarioState.reset(scenarioId)
+        } else {
+            scenarioState.setKawarimiId(nextKawarimiId, scenarioId)
+        }
+    }
+
+    // Without local scenarios, scenario headers are kept because KawarimiServerInterceptor reads them further down.
     private fun proceedUnmatched(chain: Interceptor.Chain, request: Request): Response {
-        if (request.header(KawarimiHeaders.EXAMPLE_ID) == null) return chain.proceed(request)
-        return chain.proceed(request.newBuilder().removeHeader(KawarimiHeaders.EXAMPLE_ID).build())
+        val consumed = if (scenarios.isEmpty()) listOf(KawarimiHeaders.EXAMPLE_ID) else CONTROL_HEADERS
+        if (consumed.all { request.header(it) == null }) return chain.proceed(request)
+        val builder = request.newBuilder()
+        consumed.forEach { builder.removeHeader(it) }
+        return chain.proceed(builder.build())
     }
 
     private fun hangUntilCanceled(chain: Interceptor.Chain): Nothing {
@@ -111,6 +174,13 @@ public class KawarimiInterceptor(
     }
 
     private companion object {
+        val CONTROL_HEADERS: List<String> =
+            listOf(
+                KawarimiHeaders.EXAMPLE_ID,
+                KawarimiScenarioHeaders.SCENARIO_ID,
+                KawarimiScenarioHeaders.KAWARIMI_ID,
+                KawarimiScenarioHeaders.NEXT_KAWARIMI_ID,
+            )
         val POLL_INTERVAL_NANOS: Long = TimeUnit.MILLISECONDS.toNanos(50)
         val HANG_CHUNK_MILLIS: Long = TimeUnit.MINUTES.toMillis(1)
     }

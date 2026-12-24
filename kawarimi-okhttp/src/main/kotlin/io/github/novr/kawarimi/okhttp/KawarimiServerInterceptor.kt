@@ -1,5 +1,6 @@
 package io.github.novr.kawarimi.okhttp
 
+import io.github.novr.kawarimi.core.KawarimiScenarioTokens
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
