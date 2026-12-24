@@ -110,6 +110,49 @@ class RuleMatchingTest {
     assertEquals("template", store.match(KawarimiRequest(HttpMethod.GET, "/items/42"))?.rule?.id)
   }
 
+  @Test
+  fun exampleIdNarrowsBeforePriority() {
+    val store =
+      AtomicRuleStore(
+        listOf(
+          itemsRule("default", exampleId = null, priority = 10),
+          itemsRule("empty", exampleId = " empty "),
+          itemsRule("empty-later", exampleId = "empty"),
+          itemsRule("disabled", exampleId = "off").copy(enabled = false),
+          itemsRule("blank", exampleId = " ", priority = 20),
+        ),
+      )
+    fun matched(vararg header: String) =
+      store.match(KawarimiRequest(HttpMethod.GET, "/v1/items", headers = mapOf("X-Kawarimi-Example-Id" to header.toList())))?.rule?.id
+
+    assertEquals("empty", matched("empty"))
+    assertEquals("empty", matched("  empty "))
+    assertEquals("blank", matched("__default"))
+    listOf(" ", "EMPTY", "off", "unknown").forEach { assertEquals("blank", matched(it), it) }
+    assertEquals("blank", matched("empty", "other"))
+    assertEquals("blank", store.match(KawarimiRequest(HttpMethod.GET, "/v1/items"))?.rule?.id)
+  }
+
+  @Test
+  fun exampleIdConsidersOnlyRulesMatchingTheRequest() {
+    val exact = itemsRule("exact", path = PathMatcher.Exact("/v1/items/me"))
+    val template = itemsRule("template", exampleId = "empty", path = PathMatcher.Template("/v1/items/{id}"))
+    val otherPath = itemsRule("other", exampleId = "other", path = PathMatcher.Exact("/v1/pets"))
+    val store = AtomicRuleStore(listOf(exact, template, otherPath))
+    fun matched(exampleId: String) =
+      store.match(KawarimiRequest(HttpMethod.GET, "/v1/items/me", headers = mapOf("x-kawarimi-example-id" to listOf(exampleId))))?.rule?.id
+
+    assertEquals("template", matched("empty"))
+    assertEquals("exact", matched("other"))
+  }
+
+  private fun itemsRule(
+    id: String,
+    exampleId: String? = null,
+    priority: Int = 0,
+    path: PathMatcher = PathMatcher.Exact("/v1/items"),
+  ) = OverrideRule(id, RequestMatcher(HttpMethod.GET, path), StubResponse.json("{}"), priority = priority, exampleId = exampleId)
+
   private fun rule(id: String, enabled: Boolean = true, priority: Int = 0) =
     OverrideRule(
       id = id,
