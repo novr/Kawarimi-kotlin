@@ -234,6 +234,43 @@ In scenario JSON (JVM only), use the upstream scenario format with the existing 
 
 `endpoint` is optional here; if present, it must match the rule. A scenario has either `cases` or `ruleIds`, not both. `KawarimiAssertions.assertScenarios` checks the steps, and `ScenarioDocument.stepScenarios` returns them for `KawarimiInterceptor`; put `ScenarioDocument.rules` in the store.
 
+## Blocking the network
+
+By default, a request that nothing answers goes to the network. Set `unmatched` to fail it instead:
+
+```kotlin
+val interceptor = KawarimiInterceptor(store, unmatched = KawarimiUnmatchedBehavior.FAIL)
+```
+
+- As with upstream `KawarimiStubMiddleware`, this interceptor then never passes a request on. An unanswered request throws `KawarimiNoStubException`, an `IOException`, so `enqueue` reports it to `onFailure`.
+- WebSocket upgrades and methods Kawarimi does not support, such as `PROPFIND`, always fail. Use a separate client for WebSockets.
+- The behavior is fixed when the interceptor is created. To reach the network, build the client without it or with the default `PASSTHROUGH`.
+- Only requests that reach this interceptor are blocked. Interceptors before it can still make their own calls, for example to refresh a token.
+- A later `KawarimiServerInterceptor` receives nothing, so do not combine it with `FAIL`.
+
+## Answering dynamically
+
+Register a handler with `on` to build the response from the request:
+
+```kotlin
+val store = AtomicRuleStore(KawarimiSpec.defaultRules())
+store.setRuleEnabled("listItems", false) // otherwise the default rule answers first
+
+val interceptor = KawarimiInterceptor(store, unmatched = KawarimiUnmatchedBehavior.FAIL)
+    .on(KawarimiSpec.listItems().matcher) { request -> // okhttp3.Request
+        StubResponse.json("""{"page":"${request.url.queryParameter("page")}"}""")
+    }
+```
+
+- As upstream, the order is: scenario, enabled rule, handler, then `unmatched`. **An enabled rule, including one from `defaultRules()`, hides the handler**, so disable or remove it.
+- `on` returns a new interceptor and leaves the original unchanged, so install the returned one. Registering an equal matcher again replaces its handler.
+- Any `RequestMatcher` works, for example one with `query`, `headers` or `host`. When several handlers match, they follow the [matching order](#generated-code) of rules.
+- `delayMillis` and `failureMode` of the returned `StubResponse` apply. An invalid response, such as a body without a `contentType`, throws `IllegalArgumentException`.
+- Exceptions from a handler are not caught. Throw an `IOException` to simulate a network error; with `enqueue`, any other exception crashes an Android app.
+- Handlers run on the calling thread, or on a `Dispatcher` thread with `enqueue`, possibly at the same time.
+- In a scenario, a handler can add an `X-Next-Kawarimi-Id` response header to set the next step. Without it, the scenario starts over.
+- `onMatched` is not called for handlers, and the admin UI does not list them. Switching a mock on in the UI hides the handler. Disable the same rule in `resetRules`, otherwise **Reset** enables it again.
+
 ## Simulating network failures
 
 Set `failureMode` on a stub, or on a generated builder, to fail the call instead of answering it:
