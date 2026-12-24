@@ -175,7 +175,7 @@ Both run on the main thread, so start network calls asynchronously. `onRulesChan
 
 The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, and selects response examples. It does not edit JSON bodies or talk to KawarimiServer.
 
-To find an operation, type part of its method, path or `operationId`. Matching ignores case and, as in upstream Kawarimi, compares the whole text with each field separately, so search for `/v1/coins` or `get` rather than `GET /v1/coins`. Rows do not show the `operationId`. "Other rules" are searched by method, path and rule id. **Reset** keeps the search text.
+To find an operation, type part of its method, path or `operationId`. Matching ignores case and, as in upstream Kawarimi, compares the whole text with each field separately, so search for `/v1/items` or `get` rather than `GET /v1/items`. Rows do not show the `operationId`. "Other rules" are searched by method, path and rule id. **Reset** keeps the search text.
 
 ### Rule store and reset
 
