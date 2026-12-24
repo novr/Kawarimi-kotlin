@@ -2,12 +2,16 @@ package io.github.novr.kawarimi.henge
 
 import io.github.novr.kawarimi.core.HttpMethod
 import io.github.novr.kawarimi.core.KawarimiRequest
+import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.MutableRuleStore
 import io.github.novr.kawarimi.core.OperationMock
 import io.github.novr.kawarimi.core.OverrideRule
 import io.github.novr.kawarimi.core.PathMatcher
 import io.github.novr.kawarimi.core.ResponseOption
+import io.github.novr.kawarimi.core.RuleValidator
+import io.github.novr.kawarimi.core.Severity
 import io.github.novr.kawarimi.core.StubResponse
+import io.github.novr.kawarimi.core.ValidationIssue
 import io.github.novr.kawarimi.core.upsertRule
 
 public class HengeController(
@@ -40,7 +44,7 @@ public class HengeController(
         val knownIds = catalog.flatMap { mock -> mock.options.map { mock.createRule(it, host).id } }.toSet()
         return store.currentSnapshot().rules
             .filterNot { it.id in knownIds }
-            .map { HengeExtraRuleState(it.id, it.enabled, it.matcher.method, pathLabel(it)) }
+            .map { HengeExtraRuleState(it.id, it.enabled, it.matcher.method, it.pathLabel()) }
     }
 
     public fun setEnabled(operationId: String, enabled: Boolean) {
@@ -82,18 +86,57 @@ public class HengeController(
         store.replace(resetRules, scenarioName = store.currentSnapshot().scenarioName)
     }
 
+    /** The rule that the operation switch controls, or the one it would add if the store has none. */
+    internal fun operationRule(operationId: String): OverrideRule? {
+        val mock = catalog.firstOrNull { it.definition.operationId == operationId } ?: return null
+        val default = mock.createRule(mock.options.first(), host)
+        return rule(default.id) ?: default
+    }
+
+    internal fun rule(ruleId: String): OverrideRule? = store.currentSnapshot().rules.firstOrNull { it.id == ruleId }
+
+    /**
+     * Replaces the response of [rule], as it was when editing started, and adds the rule if the store has none.
+     *
+     * @return the errors that prevented saving; empty on success
+     */
+    internal fun saveResponse(
+        rule: OverrideRule,
+        statusCode: Int,
+        body: String,
+        delayMillis: Long,
+        failureMode: MockFailureMode?,
+    ): List<ValidationIssue> {
+        val previous = rule.response
+        val previousBytes = previous.bodyBytes()
+        val bytes =
+            when {
+                // Bodies that are not UTF-8 text would not survive the round trip through the editor.
+                body == String(previousBytes) -> previousBytes
+                body.isBlank() -> ByteArray(0)
+                else -> body.toByteArray()
+            }
+        val response =
+            StubResponse(
+                statusCode = statusCode,
+                body = bytes,
+                contentType = previous.contentType ?: "application/json".takeIf { bytes.isNotEmpty() },
+                headers = previous.headers,
+                delayMillis = delayMillis,
+                failureMode = failureMode,
+            )
+        val current = rule(rule.id)
+        val next = (current ?: rule).copy(response = response)
+        val errors = RuleValidator.validate(listOf(next)).filter { it.severity == Severity.ERROR }
+        if (errors.isEmpty() && next != current) store.upsertRule(next)
+        return errors
+    }
+
     private fun effectiveMatcherId(path: String, method: HttpMethod): String? {
         if ('{' in path) return null
         val request = KawarimiRequest(method, path, host = host)
         return store.match(request)?.rule?.id
     }
-
-    private fun pathLabel(rule: OverrideRule): String =
-        when (val matcher = rule.matcher.path) {
-            is PathMatcher.Exact -> matcher.encodedPath
-            is PathMatcher.Template -> matcher.pattern
-            is PathMatcher.Prefix -> matcher.encodedPrefix + "*"
-        }
 
     private fun responsesEqual(left: StubResponse, right: StubResponse): Boolean =
         left.statusCode == right.statusCode &&
@@ -107,10 +150,17 @@ public class HengeController(
             contentType = contentType,
             headers = headers,
             delayMillis = previous?.delayMillis ?: delayMillis,
-            // Not carried over: a hang would mask the newly selected response, and the UI cannot clear it.
+            // Not carried over: a hang would mask the newly selected response.
             failureMode = failureMode,
         )
 }
+
+internal fun OverrideRule.pathLabel(): String =
+    when (val path = matcher.path) {
+        is PathMatcher.Exact -> path.encodedPath
+        is PathMatcher.Template -> path.pattern
+        is PathMatcher.Prefix -> path.encodedPrefix + "*"
+    }
 
 public data class HengeOperationState(
     public val operationId: String,

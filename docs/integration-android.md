@@ -334,6 +334,7 @@ KawarimiHenge.show(
     catalog = KawarimiSpec.catalog,
     resetRules = KawarimiSpec.defaultRules(),
     host = null, // must match host passed to defaultRules() when filtering by host
+    scenarios = scenarios, // optional: the list passed to KawarimiInterceptor
 )
 ```
 
@@ -346,11 +347,28 @@ onDismiss = { viewModel.refresh() }, // once, when the dialog closes
 
 Both run on the main thread, so start network calls asynchronously. `onRulesChanged` is not throttled and does not report changes made to the store outside the dialog. `onDismiss` runs even if nothing changed, but is not guaranteed when the `Activity` is destroyed (for example, on rotation) while the dialog is open.
 
-The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, and selects response examples. It does not edit JSON bodies or talk to KawarimiServer.
+The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, selects response examples, edits responses, and enables or disables the rules of a scenario. It does not talk to KawarimiServer.
 
-The UI does not show or edit `failureMode`. Switching a mock off and on keeps it; selecting another response clears it.
+To find an operation, type part of its method, path or `operationId`. Matching ignores case and, as in upstream Kawarimi, compares the whole text with each field separately, so search for `/v1/items` or `get` rather than `GET /v1/items`. Rows do not show the `operationId`. "Other rules" are searched by method, path and rule id, and scenarios by id and description. **Reset** keeps the search text.
 
-To find an operation, type part of its method, path or `operationId`. Matching ignores case and, as in upstream Kawarimi, compares the whole text with each field separately, so search for `/v1/items` or `get` rather than `GET /v1/items`. Rows do not show the `operationId`. "Other rules" are searched by method, path and rule id. **Reset** keeps the search text.
+### Editing a response
+
+**Edit** changes the status, delay, `failureMode` and body of a rule, including those under "Other rules". The rule keeps its id, matcher, priority, `exampleId`, headers, content type and on/off state. An operation without a rule gets an enabled one.
+
+- Invalid JSON is only a warning, as in upstream Kawarimi. Errors reported by `RuleValidator`, such as a body on 204 or a delay over 30,000 ms, prevent saving.
+- An empty body is sent as it is; it does not bring back the example from the document. To go back, select a documented response instead of "Custom".
+- A body without a content type is sent as `application/json`.
+- Switching a mock off and on keeps the edit. Selecting a documented response replaces the status and body and clears `failureMode`, but keeps the delay.
+- Edits live in the rule store only. **Reset** discards them.
+
+### Enabling a scenario
+
+**Enable** and **Disable** switch the rules that a scenario references. As in upstream Kawarimi, they do not start the scenario: `scenarioIdProvider` or the request header does, and steps play even if their rules are disabled. They change what answers requests **outside** the flow.
+
+- **Enable** switches on one rule per matcher, preferably the one of the `initial` step, and switches off the other rules with an equal matcher. Rules with a different `host`, `query` or `headers` are left alone.
+- **Disable** switches off every rule the scenario references. For each matcher left without an enabled rule, it switches the other rules that `resetRules` has enabled back on, even if you had switched them off by hand. A rule that is still on, such as one from another scenario, keeps answering instead. If neither exists, requests go to the network, or fail with `FAIL`.
+- Steps whose rule is not in the store are shown as "no rule" and skipped. Include the step rules in `resetRules`, otherwise **Reset** removes them.
+- The step that the interceptor has reached does not change. Use `resetScenario` to start over.
 
 ### Rule store and reset
 

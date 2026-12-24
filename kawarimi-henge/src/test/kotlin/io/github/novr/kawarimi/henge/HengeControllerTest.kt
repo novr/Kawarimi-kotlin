@@ -10,6 +10,7 @@ import io.github.novr.kawarimi.core.PathMatcher
 import io.github.novr.kawarimi.core.RequestMatcher
 import io.github.novr.kawarimi.core.ResponseOption
 import io.github.novr.kawarimi.core.StubResponse
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -143,6 +144,106 @@ class HengeControllerTest {
 
         assertThrows(IllegalArgumentException::class.java) { controller.reset() }
         assertEquals(0, notifications)
+    }
+
+    @Test
+    fun savingAResponseKeepsEverythingElse() {
+        val rule =
+            OverrideRule(
+                "items-error",
+                RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/v1/items")),
+                StubResponse(200, "[]".toByteArray(), "application/problem+json", mapOf("X-Page" to "1")),
+                enabled = false,
+                priority = 3,
+                exampleId = "error",
+            )
+        val store = AtomicRuleStore(listOf(rule))
+        val controller = HengeController(store, emptyList(), emptyList())
+
+        val errors = controller.saveResponse(rule, 503, """{"message":"down"}""", 250, MockFailureMode.HANG)
+
+        assertTrue(errors.isEmpty())
+        val response =
+            StubResponse(
+                503,
+                """{"message":"down"}""".toByteArray(),
+                "application/problem+json",
+                mapOf("X-Page" to "1"),
+                delayMillis = 250,
+                failureMode = MockFailureMode.HANG,
+            )
+        assertEquals(rule.copy(response = response), store.currentSnapshot().rules.single())
+
+        controller.saveResponse(controller.rule("items-error")!!, 503, """{"message":"down"}""", 250, null)
+        assertNull(store.currentSnapshot().rules.single().response.failureMode)
+    }
+
+    @Test
+    fun savingAnUnregisteredOperationEnablesIt() {
+        val store = AtomicRuleStore()
+        val controller = HengeController(store, listOf(mock), emptyList())
+
+        controller.saveResponse(controller.operationRule("getGreeting")!!, 418, "{}", 0, null)
+
+        val state = controller.operations().single()
+        assertTrue(state.enabled)
+        assertTrue(state.custom)
+        controller.selectOption("getGreeting", options[0])
+        assertFalse(controller.operations().single().custom)
+    }
+
+    @Test
+    fun savingKeepsRuleChangesMadeWhileEditing() {
+        val store = AtomicRuleStore()
+        val controller = HengeController(store, listOf(mock), emptyList())
+        controller.setEnabled("getGreeting", true)
+        val opened = controller.operationRule("getGreeting")!!
+        controller.setEnabled("getGreeting", false)
+
+        controller.saveResponse(opened, 500, "{}", 0, null)
+
+        assertFalse(store.currentSnapshot().rules.single().enabled)
+    }
+
+    @Test
+    fun savingRejectsInvalidResponsesWithoutWriting() {
+        val store = AtomicRuleStore()
+        val controller = HengeController(store, listOf(mock), emptyList())
+        val rule = controller.operationRule("getGreeting")!!
+
+        fun codes(statusCode: Int, body: String, delayMillis: Long = 0) =
+            controller.saveResponse(rule, statusCode, body, delayMillis, null).map { it.code }
+
+        assertEquals(listOf("INVALID_STATUS"), codes(600, "{}"))
+        assertEquals(listOf("BODY_ON_BODY_LESS_STATUS"), codes(204, "{}"))
+        assertEquals(listOf("INVALID_DELAY"), codes(200, "{}", delayMillis = 30_001))
+        assertTrue(store.currentSnapshot().rules.isEmpty())
+        assertEquals(emptyList<String>(), codes(204, " \n"))
+    }
+
+    @Test
+    fun savingKeepsAnUneditedBinaryBodyAndAddsAMissingContentType() {
+        val bytes = byteArrayOf(0x50, 0xFF.toByte(), 0x00)
+        val matcher = RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/v1/items"))
+        val binary = OverrideRule("binary", matcher, StubResponse(200, bytes, "image/png"))
+        val empty = OverrideRule("empty", matcher, StubResponse(204))
+        val store = AtomicRuleStore(listOf(binary, empty))
+        val controller = HengeController(store, emptyList(), emptyList())
+
+        controller.saveResponse(binary, 404, String(bytes), 0, null)
+        controller.saveResponse(empty, 200, "[]", 0, null)
+
+        assertArrayEquals(bytes, controller.rule("binary")!!.response.bodyBytes())
+        assertEquals("application/json", controller.rule("empty")!!.response.contentType)
+    }
+
+    @Test
+    fun savingWithoutChangesDoesNotNotify() {
+        var notifications = 0
+        val store = AtomicRuleStore()
+        val controller = notifyingController(store) { notifications++ }
+        repeat(2) { controller.saveResponse(controller.operationRule("getGreeting")!!, 500, "{}", 10, null) }
+        assertEquals(1, notifications)
     }
 
     private fun notifyingController(
