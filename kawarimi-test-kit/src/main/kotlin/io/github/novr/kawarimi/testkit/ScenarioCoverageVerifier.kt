@@ -71,6 +71,9 @@ public object ScenarioCoverageVerifier {
         return VerificationReport(issues)
     }
 
+    // Matching treats an unset exampleId as this key.
+    private fun exampleKey(exampleId: String?): String = exampleId?.trim()?.takeIf { it.isNotEmpty() } ?: "__default"
+
     private fun detectScenarioConflicts(
         document: ScenarioDocument,
         issues: MutableList<VerificationIssue>,
@@ -78,15 +81,15 @@ public object ScenarioCoverageVerifier {
         val byId = document.rules.associateBy { it.id }
         document.scenarios.forEach { scenario ->
             val rules = scenario.ruleIds.mapNotNull { byId[it] }
-            val seen = mutableSetOf<Pair<RequestMatcher, Int>>()
+            val seen = mutableSetOf<Triple<RequestMatcher, Int, String>>()
             rules.forEach { rule ->
-                if (!seen.add(rule.matcher to rule.priority)) {
+                if (!seen.add(Triple(rule.matcher, rule.priority, exampleKey(rule.exampleId)))) {
                     issues +=
                         VerificationIssue(
                             severity = Severity.ERROR,
                             code = "SCENARIO_RULE_CONFLICT",
                             ruleId = rule.id,
-                            message = "Scenario ${scenario.id} has rules with the same matcher and priority: " +
+                            message = "Scenario ${scenario.id} has rules with the same matcher, priority and exampleId: " +
                                 "${rule.matcher.method.name} ${rule.matcher.path.describe()}",
                         )
                 }

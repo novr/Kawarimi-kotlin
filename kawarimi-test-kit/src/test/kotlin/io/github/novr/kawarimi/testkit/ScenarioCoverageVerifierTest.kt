@@ -48,7 +48,7 @@ class ScenarioCoverageVerifierTest {
     }
 
     @Test
-    fun conflictRequiresSameMatcherAndPriority() {
+    fun conflictRequiresSameMatcherPriorityAndExampleId() {
         val path = PathMatcher.Exact("/api/greet")
         val scenario = listOf(ScenarioDefinition("s", listOf("a", "b")))
         assertEquals(
@@ -62,6 +62,14 @@ class ScenarioCoverageVerifierTest {
         assertEquals(
             emptyList<String>(),
             codes(listOf(rule("a", path), rule("b", path).copy(priority = 1)), emptySet(), scenario),
+        )
+        assertEquals(
+            emptyList<String>(),
+            codes(listOf(rule("a", path), rule("b", path).copy(exampleId = "empty")), emptySet(), scenario),
+        )
+        assertEquals(
+            listOf("SCENARIO_RULE_CONFLICT"),
+            codes(listOf(rule("a", path), rule("b", path).copy(exampleId = "__default")), emptySet(), scenario),
         )
     }
 

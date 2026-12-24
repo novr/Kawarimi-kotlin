@@ -64,6 +64,7 @@ internal object ScenarioJsonMapper {
                 ),
             enabled = dto.isEnabled,
             priority = dto.priority,
+            exampleId = dto.exampleId,
         )
     }
 

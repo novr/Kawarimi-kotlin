@@ -1,24 +1,30 @@
 package io.github.novr.kawarimi.core
 
+private const val EXAMPLE_ID_HEADER = "x-kawarimi-example-id"
+private const val DEFAULT_EXAMPLE_ID = "__default"
+
 internal object RuleMatching {
     fun match(request: KawarimiRequest, snapshot: RuleSnapshot): MatchResult? {
-        val candidates =
-            snapshot.rules
-                .withIndex()
-                .filter { (_, rule) -> rule.enabled }
+        val candidates = snapshot.rules.filter { it.enabled && matchesRule(request, it) }
+        // The sort is stable, so ties keep registration order.
+        val rule =
+            narrowByExampleId(request, candidates)
                 .sortedWith(
-                    compareByDescending<IndexedValue<OverrideRule>> { it.value.priority }
-                        .thenByDescending { it.value.matcher.host != null }
-                        .thenByDescending { pathSpecificity(it.value.matcher.path) }
-                        .thenBy { it.index },
-                )
-        for ((_, rule) in candidates) {
-            if (matchesRule(request, rule)) {
-                return MatchResult(rule = rule, snapshotVersion = snapshot.version)
-            }
-        }
-        return null
+                    compareByDescending<OverrideRule> { it.priority }
+                        .thenByDescending { it.matcher.host != null }
+                        .thenByDescending { pathSpecificity(it.matcher.path) },
+                ).firstOrNull() ?: return null
+        return MatchResult(rule = rule, snapshotVersion = snapshot.version)
     }
+
+    private fun narrowByExampleId(request: KawarimiRequest, candidates: List<OverrideRule>): List<OverrideRule> {
+        val requested = request.headers[EXAMPLE_ID_HEADER]?.singleOrNull()
+        if (requested.isNullOrBlank()) return candidates
+        val wanted = normalizeExampleId(requested)
+        return candidates.filter { normalizeExampleId(it.exampleId) == wanted }.ifEmpty { candidates }
+    }
+
+    private fun normalizeExampleId(raw: String?): String = raw?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_EXAMPLE_ID
 
     private fun pathSpecificity(path: PathMatcher): Int =
         when (path) {

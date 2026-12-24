@@ -88,17 +88,19 @@ public final class io/github/novr/kawarimi/core/OperationMock {
 }
 
 public final class io/github/novr/kawarimi/core/OverrideRule {
-	public fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZI)V
-	public synthetic fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZILjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lio/github/novr/kawarimi/core/RequestMatcher;
 	public final fun component3 ()Lio/github/novr/kawarimi/core/StubResponse;
 	public final fun component4 ()Z
 	public final fun component5 ()I
-	public final fun copy (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZI)Lio/github/novr/kawarimi/core/OverrideRule;
-	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/OverrideRule;Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZIILjava/lang/Object;)Lio/github/novr/kawarimi/core/OverrideRule;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZILjava/lang/String;)Lio/github/novr/kawarimi/core/OverrideRule;
+	public static synthetic fun copy$default (Lio/github/novr/kawarimi/core/OverrideRule;Ljava/lang/String;Lio/github/novr/kawarimi/core/RequestMatcher;Lio/github/novr/kawarimi/core/StubResponse;ZILjava/lang/String;ILjava/lang/Object;)Lio/github/novr/kawarimi/core/OverrideRule;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEnabled ()Z
+	public final fun getExampleId ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getMatcher ()Lio/github/novr/kawarimi/core/RequestMatcher;
 	public final fun getPriority ()I
