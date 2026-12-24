@@ -166,6 +166,55 @@ KawarimiHenge.show(
 
 The UI lists OpenAPI operations from `KawarimiSpec.catalog`, toggles mocks, and selects response examples. It does not edit JSON bodies or talk to KawarimiServer.
 
+### Rule store and reset
+
+Pass `show` the same `MutableRuleStore` instance that `KawarimiInterceptor` uses. Changes made to a separate instance never reach requests.
+
+**Reset** replaces every rule in the store with `resetRules`, so pass the rules the store starts with:
+
+| Store starts as | `resetRules` |
+|---|---|
+| `AtomicRuleStore()` (passthrough) | `emptyList()` |
+| `AtomicRuleStore(KawarimiSpec.defaultRules(host = apiHost))` | `KawarimiSpec.defaultRules(host = apiHost)` |
+
+With a passthrough start, `resetRules = KawarimiSpec.defaultRules()` makes Reset mock every operation instead of restoring passthrough.
+
+### Choosing `host`
+
+Rules created by the UI match only when `host` is `null` or equals the URL host that `KawarimiInterceptor` receives:
+
+- An interceptor **before** Kawarimi that rewrites the URL to a local stub or sidecar: rules see the rewritten host.
+- An interceptor **after** Kawarimi that rewrites it, such as `KawarimiServerInterceptor` in the order above: rules see the original host.
+
+Use `null` when the client calls a single API or the host varies by environment. Name the host when the client is shared by APIs whose methods and paths can overlap.
+
+Pass the same `host` to `defaultRules()` and `show`. It is part of the rule id, so with a different value the existing rules appear under "Other rules" and the operation switches do not control them.
+
+### Activity and refreshing the screen
+
+`show` opens an `AlertDialog`, so call it on the main thread from an `Activity` that is currently displayed. A debug-only `Activity` in `src/debug`, separate from the main screen, works as long as it runs in the same process and uses the same store.
+
+Rule changes apply to the next request. Henge does not refetch or redraw app screens: the host must call the affected API again, for example when the screen resumes or from a manual refresh.
+
+### Large catalogs
+
+`KawarimiSpec.catalog` is a `lazy` property, and its first access can be slow for a large OpenAPI document. Avoid making that access on the main thread, for example when a debug tab first opens. Load it in the background instead:
+
+```kotlin
+// In the debug Activity:
+thread { // kotlin.concurrent.thread
+    val catalog = KawarimiSpec.catalog
+    val resetRules = KawarimiSpec.defaultRules()
+    runOnUiThread {
+        if (!isFinishing && !isDestroyed) {
+            KawarimiHenge.show(this, debugRuleStore, catalog, resetRules)
+        }
+    }
+}
+```
+
+This does not remove all of the delay: `show` still builds the rules and a row for every operation on the main thread.
+
 ## Release isolation task
 
 The Gradle plugin automatically registers `verifyReleaseHasNoKawarimi` on Android projects. Run it in CI:
