@@ -357,12 +357,30 @@ class KawarimiApiClientTest {
                 "[1]",
                 """[{"path":"/v1/items","method":"GET"}]""",
                 """[{"path":"/v1/items","method":"GET","statusCode":200,"failureMode":"explode"}]""",
+                """[{"path":"/v1/items","method":"GET","statusCode":200,"isEnabled":1}]""",
+                """[{"path":"/v1/items","method":"GET","statusCode":200,"isEnabled":"true"}]""",
             )
         bodies.forEach { body ->
             enqueue(body)
             val error = assertThrows(KawarimiApiException::class.java) { client.fetchOverrides() }
             assertEquals(200, error.statusCode)
             assertEquals(body, error.body)
+            assertNotNull(error.cause)
+        }
+    }
+
+    @Test
+    fun reportsInvalidBooleansInTheSpec() {
+        listOf("1", "\"true\"").forEach { required ->
+            enqueue(
+                """
+                {"meta":{"title":"Items","version":"1.0","serverURL":"https://api.example.com/v1","apiPathPrefix":"/v1"},
+                 "endpoints":[{"path":"/v1/items","method":"GET","operationId":"listItems","responses":[],
+                   "parameters":[{"location":"query","name":"limit","required":$required}]}]}
+                """,
+            )
+            val error = assertThrows(KawarimiApiException::class.java) { client.fetchSpec() }
+            assertEquals(200, error.statusCode)
             assertNotNull(error.cause)
         }
     }

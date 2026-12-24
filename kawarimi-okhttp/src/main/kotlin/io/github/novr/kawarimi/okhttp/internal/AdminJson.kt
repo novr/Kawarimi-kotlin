@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -51,7 +51,7 @@ internal object AdminJson {
                 method = it.string("method").uppercase(),
                 statusCode = it.int("statusCode"),
                 exampleId = it.stringOrNull("exampleId"),
-                isEnabled = it.value("isEnabled")?.jsonPrimitive?.boolean ?: true,
+                isEnabled = it.value("isEnabled")?.boolean() ?: true,
                 body = it.stringOrNull("body"),
                 contentType = it.stringOrNull("contentType"),
                 delayMs = it.intOrNull("delayMs"),
@@ -201,6 +201,10 @@ private fun JsonObject.required(key: String): JsonElement = requireNotNull(value
 private fun JsonElement.string(): String =
     jsonPrimitive.also { require(it.isString) { "Expected a string but was $it" } }.content
 
+/** Unlike `JsonPrimitive.boolean`, rejects quoted values and throws [IllegalArgumentException]. */
+private fun JsonElement.boolean(): Boolean =
+    requireNotNull(jsonPrimitive.takeUnless { it.isString }?.booleanOrNull) { "Expected a boolean but was $this" }
+
 private fun JsonObject.string(key: String): String = required(key).string()
 
 private fun JsonObject.stringOrNull(key: String): String? = value(key)?.string()
@@ -209,7 +213,7 @@ private fun JsonObject.int(key: String): Int = required(key).jsonPrimitive.int
 
 private fun JsonObject.intOrNull(key: String): Int? = value(key)?.jsonPrimitive?.int
 
-private fun JsonObject.boolean(key: String): Boolean = required(key).jsonPrimitive.boolean
+private fun JsonObject.boolean(key: String): Boolean = required(key).boolean()
 
 private fun <T> JsonObject.listOrNull(key: String, decode: (JsonElement) -> T): List<T>? =
     value(key)?.jsonArray?.map(decode)
