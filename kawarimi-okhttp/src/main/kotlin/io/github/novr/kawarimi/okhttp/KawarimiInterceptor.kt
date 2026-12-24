@@ -2,6 +2,7 @@ package io.github.novr.kawarimi.okhttp
 
 import io.github.novr.kawarimi.core.HttpMethod
 import io.github.novr.kawarimi.core.KawarimiRequest
+import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.RuleStore
 import io.github.novr.kawarimi.okhttp.internal.SyntheticResponseFactory
 import java.io.IOException
@@ -39,22 +40,38 @@ public class KawarimiInterceptor(
             )
 
         val match = store.match(kawarimiRequest) ?: return chain.proceed(request)
-        val delayMillis = match.rule.response.delayMillis
-        if (delayMillis > 0) {
-            waitWithCancellation(chain, delayMillis)
-        }
-
-        val response = SyntheticResponseFactory.create(request, match.rule.response)
-        dispatchMatched(
+        val stub = match.rule.response
+        val event =
             MatchEvent(
                 ruleId = match.rule.id,
                 snapshotVersion = match.snapshotVersion,
                 method = method,
                 encodedPath = kawarimiRequest.encodedPath,
-                statusCode = match.rule.response.statusCode,
-            ),
-        )
+                statusCode = stub.statusCode,
+                failureMode = stub.failureMode,
+            )
+        when (stub.failureMode) {
+            MockFailureMode.HANG -> {
+                dispatchMatched(event)
+                hangUntilCanceled(chain)
+            }
+            MockFailureMode.CONNECTION_CLOSE -> {
+                dispatchMatched(event)
+                throw IOException("Connection closed by Kawarimi rule ${match.rule.id}")
+            }
+            null -> Unit
+        }
+        if (stub.delayMillis > 0) {
+            waitWithCancellation(chain, stub.delayMillis)
+        }
+
+        val response = SyntheticResponseFactory.create(request, stub)
+        dispatchMatched(event)
         return response
+    }
+
+    private fun hangUntilCanceled(chain: Interceptor.Chain): Nothing {
+        while (true) waitWithCancellation(chain, HANG_CHUNK_MILLIS)
     }
 
     // Call.cancel() does not interrupt the thread, so cancellation is polled.
@@ -68,7 +85,7 @@ public class KawarimiInterceptor(
                 TimeUnit.NANOSECONDS.sleep(minOf(remaining, POLL_INTERVAL_NANOS))
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw InterruptedIOException("Interrupted during Kawarimi delay")
+                throw InterruptedIOException("Interrupted during Kawarimi delay or hang")
             }
         }
     }
@@ -88,5 +105,6 @@ public class KawarimiInterceptor(
 
     private companion object {
         val POLL_INTERVAL_NANOS: Long = TimeUnit.MILLISECONDS.toNanos(50)
+        val HANG_CHUNK_MILLIS: Long = TimeUnit.MINUTES.toMillis(1)
     }
 }

@@ -2,6 +2,7 @@ package io.github.novr.kawarimi.okhttp
 
 import io.github.novr.kawarimi.core.AtomicRuleStore
 import io.github.novr.kawarimi.core.HttpMethod
+import io.github.novr.kawarimi.core.MockFailureMode
 import io.github.novr.kawarimi.core.OverrideRule
 import io.github.novr.kawarimi.core.PathMatcher
 import io.github.novr.kawarimi.core.RequestMatcher
@@ -9,6 +10,7 @@ import io.github.novr.kawarimi.core.StubResponse
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import mockwebserver3.MockResponse
@@ -30,7 +32,7 @@ import org.junit.jupiter.api.Test
 class KawarimiInterceptorTest {
     private val server = MockWebServer()
     private val store = AtomicRuleStore()
-    private val events = mutableListOf<MatchEvent>()
+    private val events = CopyOnWriteArrayList<MatchEvent>()
     private val client =
         OkHttpClient.Builder().addInterceptor(KawarimiInterceptor(store, onMatched = { events += it })).build()
 
@@ -188,6 +190,46 @@ class KawarimiInterceptorTest {
     }
 
     @Test
+    fun connectionCloseFailsImmediatelyWithoutServer() {
+        val stub = StubResponse.json("{}", delayMillis = 10_000, failureMode = MockFailureMode.CONNECTION_CLOSE)
+        val snapshot = store.replace(listOf(itemsRule(stub)))
+        val started = System.nanoTime()
+        val error = assertThrows(IOException::class.java) { client.newCall(request("/v1/items")).execute().close() }
+        assertTrue(elapsedMillis(started) < 5_000)
+        assertTrue(error.message!!.contains("items"), error.message)
+        assertEquals(0, server.requestCount)
+        val expected =
+            MatchEvent("items", snapshot.version, HttpMethod.GET, "/v1/items", 200, MockFailureMode.CONNECTION_CLOSE)
+        assertEquals(listOf(expected), events)
+    }
+
+    @Test
+    fun hangIgnoresDelayAndReadTimeoutUntilCanceled() {
+        store.replace(listOf(itemsRule(StubResponse.json("{}", delayMillis = 1, failureMode = MockFailureMode.HANG))))
+        val limited = client.newBuilder().readTimeout(50, TimeUnit.MILLISECONDS).build()
+        val call = limited.newCall(request("/v1/items"))
+        val result = CompletableFuture.supplyAsync { call.execute().close() }
+        assertCanceledQuickly(call, result)
+        assertEquals(listOf(MockFailureMode.HANG), events.map { it.failureMode })
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun callTimeoutEndsHang() {
+        store.replace(listOf(itemsRule(StubResponse.json("{}", failureMode = MockFailureMode.HANG))))
+        val limited = client.newBuilder().callTimeout(200, TimeUnit.MILLISECONDS).build()
+        assertThrows(InterruptedIOException::class.java) { limited.newCall(request("/v1/items")).execute().close() }
+    }
+
+    @Test
+    fun threadInterruptEndsHang() {
+        store.replace(listOf(itemsRule(StubResponse.json("{}", failureMode = MockFailureMode.HANG))))
+        Thread.currentThread().interrupt()
+        assertThrows(InterruptedIOException::class.java) { client.newCall(request("/v1/items")).execute().close() }
+        assertTrue(Thread.interrupted())
+    }
+
+    @Test
     fun hostFilterSeparatesServers() {
         server.enqueue(MockResponse(body = "real"))
         val otherHostRule =
@@ -224,6 +266,9 @@ class KawarimiInterceptorTest {
     private fun get(): Pair<Int, String> = client.newCall(request()).execute().use { it.code to it.body.string() }
 
     private fun request(path: String = "/api/greet") = Request.Builder().url(server.url(path)).build()
+
+    private fun itemsRule(response: StubResponse) =
+        OverrideRule("items", RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/v1/items")), response)
 
     private fun rule(response: StubResponse) =
         OverrideRule("greet", RequestMatcher(HttpMethod.GET, PathMatcher.Exact("/api/greet")), response)
