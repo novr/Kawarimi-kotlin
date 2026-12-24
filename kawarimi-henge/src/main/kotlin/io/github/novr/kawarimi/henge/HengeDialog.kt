@@ -74,7 +74,10 @@ internal class HengeDialog(
                 render()
             }
         }
-        onDismiss?.let { callback -> dialog.setOnDismissListener { callback() } }
+        dialog.setOnDismissListener {
+            searchField.removeCallbacks(applySearch)
+            onDismiss?.invoke()
+        }
         dialog.show()
     }
 
